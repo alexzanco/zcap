@@ -91,3 +91,6 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # A rerun after a manual upload should pass, not fail on "file exists".
+          skip-existing: true
