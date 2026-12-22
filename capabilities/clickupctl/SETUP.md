@@ -1,0 +1,61 @@
+# Set up clickupctl
+
+Install the capability, then run the local human setup flow:
+
+```bash
+uv tool install .
+clickupctl setup
+```
+
+The distribution is named `zcap-clickupctl`; the command stays `clickupctl`. If
+`uv tool list` still shows a tool named `clickupctl` (installed before the
+distribution rename), run `uv tool uninstall clickupctl` first.
+
+Create a ClickUp API token in ClickUp settings. Setup reads it through a hidden
+prompt, lists the workspaces the token can see and asks which one this
+configuration serves (only when there are several), then optionally asks for list
+aliases and lead/task defaults, verifies them, and writes a private `0600`
+configuration. It never prints the token.
+
+The configuration named `default` is used whenever `--config` is omitted. One token
+can serve several configurations, one per workspace: for example `default` for
+personal work and `team` for a shared lead pipeline.
+
+Inspect safe configuration discovery after setup:
+
+```bash
+clickupctl config list --json
+clickupctl config get --name default --json
+clickupctl hierarchy get --json
+clickupctl tasks search --list LIST_ID --json
+clickupctl comments list --task-id TASK_ID --json
+```
+
+Copy `config.example.yaml` only when a local operator can protect the destination;
+do not pass tokens on command lines. Aliases are optional shortcuts; any list in
+the workspace also works as `--list LIST_ID`. An explicit `--list` overrides the
+relevant lead or task default; without a default, lead and task commands need one.
+
+## Workspace scoping and raw list IDs
+
+Setup stores the chosen `workspace_id`. Workspace commands (`hierarchy get`,
+`tasks search`, `lists create`) and any `--list` given as a raw ID stay inside it:
+a list ID from another workspace is refused. Configurations written before this
+field existed fall back to the token's only workspace, and otherwise ask for
+`workspace_id` (`clickupctl workspaces list` shows the IDs).
+
+Personal-productivity example: `clickupctl setup`, keep the name `default`, pick
+the personal workspace, add no aliases. Keep one folder per area in ClickUp; agents
+read `hierarchy get`, propose `lists create --folder ID`, and use `tasks search`
+for reviews.
+
+## Agent-runtime integration
+
+Install `skill/SKILL.md` through the runtime's documented skill mechanism and make
+`clickupctl` available on its executable path. The skill discovers only declared
+operations; it never calls ClickUp directly. Keep setup local and human-run.
+
+For separate agent identities, use distinct persistent `ZCAP_CONFIG_HOME` and
+`ZCAP_STATE_HOME` roots, normally with `default` configuration in each. See the
+[configuration and deployment guide](../../docs/configuration-and-deployment.md)
+for selection versus isolation guidance.

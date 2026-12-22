@@ -1,0 +1,125 @@
+# zcap
+
+Command-line tools for everyday services (calendar, mail, tasks, ClickUp,
+WhatsApp) that an AI agent can call safely and a human can read.
+
+This repository holds `zcap`, a small Python library for building such tools, and
+five example tools built with it. The library is published as `zcap-python`.
+
+## Why
+
+An agent that shells out to a normal CLI gets unbounded output, free-form text and
+no protection against a wrong delete. These tools are built to avoid that:
+
+- **Bounded.** Reads take `--limit` and return a cursor. Results are validated
+  models, not raw vendor payloads.
+- **Deterministic.** Pass `--json` and every command prints one JSON envelope
+  (`zcap.v3`) with `ok`, `operation`, `result` and `warnings`. Without `--json`
+  you get plain text. Exit codes are fixed (2 invalid input, 3 not found,
+  4 confirmation required, 7 vendor unavailable, 9 vendor error).
+- **Safe.** Consequential operations are two-step. The first call, or `--dry-run`,
+  returns a preview and a `confirmation_id`. The command runs only when you repeat
+  it with `--confirmation-id`. Changing any argument invalidates the id.
+- **Discoverable.** `<tool> agent-context --json` describes every command, flag
+  and result, so an agent needs no extra prompt text.
+
+Any agent that can run a subprocess can use these tools. Nothing needs an SDK.
+
+## Quickstart
+
+You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv tool install zcap-python      # provides the `zcap` command
+zcap list                        # the catalog and what is installed
+zcap install calctl              # install from PyPI, then offer setup and doctor
+```
+
+To install from a checkout instead (for development, or an unreleased change):
+
+```bash
+git clone https://github.com/alexzanco/zcap.git
+cd zcap
+uv tool install ./libs/zcap
+zcap install calctl --from .
+```
+
+`zcap install` shows the `--from` source and asks you to confirm it. Add `--yes`
+to skip the question, or `--no-setup` to skip the setup offer. You can also run
+the two follow-up steps yourself:
+
+```bash
+calctl setup      # interactive, human only: Google sign-in for the calendar
+calctl doctor     # checks local dependencies (calctl needs the `gws` binary)
+```
+
+Then try it:
+
+```bash
+calctl events list --account ACCOUNT --json
+calctl events delete --account ACCOUNT --event-id EVENT_ID --dry-run --json
+calctl events delete --account ACCOUNT --event-id EVENT_ID --confirmation-id ID --json
+calctl agent-context --json
+```
+
+To remove a tool: `zcap uninstall calctl`. Your configuration and audit log are
+kept, and the command tells you where they are.
+
+## Catalog
+
+| Tool | What it does | Backed by |
+| --- | --- | --- |
+| `calctl` | Calendar events and availability; confirmed create, update, delete | Google Calendar, through the `gws` binary |
+| `mailctl` | Gmail fetch, digests, labels, unsubscribe; confirmed message changes | Gmail API, through the Google client libraries |
+| `taskctl` | Task lists and tasks | Google Tasks, through the `gws` binary |
+| `clickupctl` | Leads, tasks and comments; confirmed mutations | ClickUp API |
+| `wactl` | Read-only access to chats and messages | WhatsApp Web, through Playwright |
+
+Each tool has a `SETUP.md` in `capabilities/<tool>/` and an agent skill in
+`capabilities/<tool>/skill/`.
+
+## Writing your own capability
+
+```bash
+uv sync --all-packages
+uv run zcap new democtl
+uv run democtl agent-context --json
+```
+
+Inside this workspace the new tool lands in `capabilities/democtl`. Elsewhere it
+is created in the current directory. The guide to the declarative API, config,
+audit and tests is [docs/AUTHORING.md](docs/AUTHORING.md). The design is in
+[docs/architecture.md](docs/architecture.md) and the CLI rules are in
+[docs/cli-contract.md](docs/cli-contract.md).
+
+## Requirements
+
+- Python 3.12 or newer
+- [uv](https://docs.astral.sh/uv/) (`pipx` works for `zcap install` if uv is missing)
+- Per tool: the `gws` binary (Google Workspace CLI) for `calctl` and `taskctl`;
+  a Google OAuth client for `mailctl`; Playwright Chromium for `wactl` (its setup
+  installs it); an API token for `clickupctl`
+
+## Status
+
+Pre-1.0. APIs and the CLI contract (`zcap-cli.v1`) may change between minor
+versions; [CHANGELOG.md](CHANGELOG.md) marks breaking changes. The names `zcap`
+and `calctl` on PyPI belong to unrelated projects, so the distributions are
+`zcap-python` and `zcap-<tool>`; the commands keep their short names. Never
+install bare `zcap` or `calctl` from PyPI.
+
+## Development
+
+```bash
+uv sync --all-packages --locked
+uv run ruff check .
+uv run pytest -q
+```
+
+More: [configuration and deployment](docs/configuration-and-deployment.md),
+[agent evals](docs/evals.md), [domain language](CONTEXT.md),
+[decision records](docs/adr/), [releasing](docs/RELEASING.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

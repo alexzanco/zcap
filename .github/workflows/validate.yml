@@ -1,0 +1,74 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Sync workspace
+        run: uv sync --all-packages --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test
+        run: uv run pytest -q
+
+      - name: Build distributions
+        run: |
+          uv build --package zcap-python --out-dir "$RUNNER_TEMP/build"
+          uv build --package zcap-mailctl --out-dir "$RUNNER_TEMP/build"
+          uv build --package zcap-calctl --out-dir "$RUNNER_TEMP/build"
+          uv build --package zcap-taskctl --out-dir "$RUNNER_TEMP/build"
+          uv build --package zcap-clickupctl --out-dir "$RUNNER_TEMP/build"
+          uv build --package zcap-wactl --out-dir "$RUNNER_TEMP/build"
+
+      - name: Smoke-test standalone scaffold
+        run: |
+          mkdir -p "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          uv run --project "$GITHUB_WORKSPACE" zcap new smokectl --provider none --directory .
+          cd smokectl
+          uv sync --find-links "$RUNNER_TEMP/build"
+          uv run smokectl --help
+
+      - name: Smoke-test installed capability CLIs
+        run: |
+          UV_TOOL_DIR="$RUNNER_TEMP/mailctl-tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/mailctl-bin" uv tool install ./capabilities/mailctl
+          "$RUNNER_TEMP/mailctl-bin/mailctl" --help
+          UV_TOOL_DIR="$RUNNER_TEMP/calctl-tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/calctl-bin" uv tool install ./capabilities/calctl
+          "$RUNNER_TEMP/calctl-bin/calctl" --help
+          UV_TOOL_DIR="$RUNNER_TEMP/taskctl-tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/taskctl-bin" uv tool install ./capabilities/taskctl
+          "$RUNNER_TEMP/taskctl-bin/taskctl" --help
+          UV_TOOL_DIR="$RUNNER_TEMP/clickupctl-tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/clickupctl-bin" uv tool install ./capabilities/clickupctl
+          "$RUNNER_TEMP/clickupctl-bin/clickupctl" --help
+          UV_TOOL_DIR="$RUNNER_TEMP/wactl-tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/wactl-bin" uv tool install ./capabilities/wactl
+          "$RUNNER_TEMP/wactl-bin/wactl" --help
+
+      - name: Check the locked deployment against the capability contracts
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/zcap-deployment
+        run: |
+          uv sync --locked --no-editable --no-dev --package zcap-mailctl --package zcap-calctl --package zcap-taskctl --package zcap-clickupctl --package zcap-wactl
+          PATH="$UV_PROJECT_ENVIRONMENT/bin:$PATH" python scripts/check_hermes_deployment.py --terminal-only --bin-dir "$UV_PROJECT_ENVIRONMENT/bin"

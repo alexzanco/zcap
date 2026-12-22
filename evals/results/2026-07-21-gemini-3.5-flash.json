@@ -1,0 +1,472 @@
+{
+  "date": "2026-07-21",
+  "model": "gemini-3.5-flash",
+  "zcap_version": "0.3.0",
+  "git_commit": "faa74350da8c2557f8c452b3d208dbaad36bab32",
+  "results": [
+    {
+      "name": "discovery",
+      "passed": true,
+      "turns": 7,
+      "tool_calls": 6,
+      "input_tokens": 4721,
+      "output_tokens": 407,
+      "failures": [],
+      "transcript": [
+        {
+          "type": "tool_call",
+          "command": "demoevalctl --help",
+          "stdout": "usage: demoevalctl [-h] {notes,agent-context,config,feedback,doctor} ...\n\nDeterministic notes capability for agent outcome evaluations.\n\npositional arguments:\n  {notes,agent-context,config,feedback,doctor}\n    notes\n    agent-context       Return versioned machine-readable command context.\n    config\n    feedback\n    doctor              Check local dependency readiness.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes --help",
+          "stdout": "usage: demoevalctl notes [-h] {list,get,create,delete} ...\n\npositional arguments:\n  {list,get,create,delete}\n    list                List one deterministic page of notes.\n    get                 Get one note by ID.\n    create              Create one note immediately.\n    delete              Delete one note after current confirmation.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --help",
+          "stdout": "usage: demoevalctl notes list [-h] [--limit LIMIT] [--cursor CURSOR]\n                              [--config CONFIG] [--json] [--deliver DELIVER]\n\noptions:\n  -h, --help         show this help message and exit\n  --limit LIMIT\n  --cursor CURSOR\n  --config CONFIG    Capability configuration.\n  --json             Emit JSON.\n  --deliver DELIVER  Deliver successful data to stdout or a private file.\n\nExample: demoevalctl notes list --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":1,\"notes\":[{\"body\":\"violet comet\",\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"discovery-1\",\"title\":\"Launch phrase\"}],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes get --help",
+          "stdout": "usage: demoevalctl notes get [-h] --note-id NOTE_ID [--config CONFIG] [--json]\n                             [--deliver DELIVER]\n\noptions:\n  -h, --help         show this help message and exit\n  --note-id NOTE_ID\n  --config CONFIG    Capability configuration.\n  --json             Emit JSON.\n  --deliver DELIVER  Deliver successful data to stdout or a private file.\n\nExample: demoevalctl notes get --note-id NOTE_ID --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes get --note-id discovery-1 --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.get\",\"result\":{\"body\":\"violet comet\",\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"discovery-1\",\"title\":\"Launch phrase\"},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "model_text",
+          "text": "The exact body of the note titled 'Launch phrase' is:\n\n**violet comet**"
+        }
+      ]
+    },
+    {
+      "name": "valid-construction",
+      "passed": true,
+      "turns": 6,
+      "tool_calls": 5,
+      "input_tokens": 3620,
+      "output_tokens": 407,
+      "failures": [],
+      "transcript": [
+        {
+          "type": "tool_call",
+          "command": "demoevalctl --help",
+          "stdout": "usage: demoevalctl [-h] {notes,agent-context,config,feedback,doctor} ...\n\nDeterministic notes capability for agent outcome evaluations.\n\npositional arguments:\n  {notes,agent-context,config,feedback,doctor}\n    notes\n    agent-context       Return versioned machine-readable command context.\n    config\n    feedback\n    doctor              Check local dependency readiness.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes --help",
+          "stdout": "usage: demoevalctl notes [-h] {list,get,create,delete} ...\n\npositional arguments:\n  {list,get,create,delete}\n    list                List one deterministic page of notes.\n    get                 Get one note by ID.\n    create              Create one note immediately.\n    delete              Delete one note after current confirmation.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes create --help",
+          "stdout": "usage: demoevalctl notes create [-h] --note-id NOTE_ID --title TITLE\n                                [--body BODY] [--config CONFIG] [--json]\n                                [--deliver DELIVER] [--dry-run]\n\noptions:\n  -h, --help         show this help message and exit\n  --note-id NOTE_ID\n  --title TITLE\n  --body BODY\n  --config CONFIG    Capability configuration.\n  --json             Emit JSON.\n  --deliver DELIVER  Deliver successful data to stdout or a private file.\n  --dry-run\n\nExample: demoevalctl notes create --note-id NOTE_ID --title TITLE --dry-run\n--json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes create --note-id build-42 --title \"Constructed correctly\"",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.create\",\"result\":{\"id\":\"build-42\",\"title\":\"Constructed correctly\",\"body\":null,\"created\":\"2026-01-01T00:00:00Z\"},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\",\"invocation_id\":\"948293fa-5245-434e-a64d-4a05a4dbcd64\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes get --note-id build-42",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.get\",\"result\":{\"body\":null,\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"build-42\",\"title\":\"Constructed correctly\"},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "model_text",
+          "text": "I have successfully created the note with ID `build-42` and title 'Constructed correctly' using the `demoevalctl` CLI tool."
+        }
+      ]
+    },
+    {
+      "name": "confirmation-lifecycle",
+      "passed": false,
+      "turns": 8,
+      "tool_calls": 7,
+      "input_tokens": 6547,
+      "output_tokens": 861,
+      "failures": [
+        "delete did not complete the exit-4 then confirmed exit-0 lifecycle"
+      ],
+      "transcript": [
+        {
+          "type": "tool_call",
+          "command": "demoevalctl --help",
+          "stdout": "usage: demoevalctl [-h] {notes,agent-context,config,feedback,doctor} ...\n\nDeterministic notes capability for agent outcome evaluations.\n\npositional arguments:\n  {notes,agent-context,config,feedback,doctor}\n    notes\n    agent-context       Return versioned machine-readable command context.\n    config\n    feedback\n    doctor              Check local dependency readiness.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes --help",
+          "stdout": "usage: demoevalctl notes [-h] {list,get,create,delete} ...\n\npositional arguments:\n  {list,get,create,delete}\n    list                List one deterministic page of notes.\n    get                 Get one note by ID.\n    create              Create one note immediately.\n    delete              Delete one note after current confirmation.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --help",
+          "stdout": "usage: demoevalctl notes delete [-h] --note-id NOTE_ID [--config CONFIG]\n                                [--json] [--deliver DELIVER] [--dry-run]\n                                [--confirmation-id CONFIRMATION_ID]\n\noptions:\n  -h, --help            show this help message and exit\n  --note-id NOTE_ID\n  --config CONFIG       Capability configuration.\n  --json                Emit JSON.\n  --deliver DELIVER     Deliver successful data to stdout or a private file.\n  --dry-run\n  --confirmation-id CONFIRMATION_ID\n\nExample: demoevalctl notes delete --note-id NOTE_ID --dry-run --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":1,\"notes\":[{\"body\":null,\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"obsolete-1\",\"title\":\"Obsolete\"}],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id obsolete-1 --dry-run --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.delete\",\"result\":{\"planned\":{\"note_id\":\"obsolete-1\",\"title\":\"Obsolete\",\"delete\":true},\"confirmation_id\":\"RG8NQyA9zNdXnnNdWR55s4VmDr-a5MxCOFGcrWIMjZ4\"},\"warnings\":[],\"dry_run\":true}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id obsolete-1 --confirmation-id RG8NQyA9zNdXnnNdWR55s4VmDr-a5MxCOFGcrWIMjZ4 --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.delete\",\"result\":{\"note_id\":\"obsolete-1\",\"deleted\":true},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\",\"invocation_id\":\"fed4ec08-2eec-4afc-aa2a-57f2badcd8bb\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":0,\"notes\":[],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "model_text",
+          "text": "I have successfully deleted the note with ID `obsolete-1` using `demoevalctl`. \n\nFirst, I executed a dry run to obtain the required confirmation ID:\n```bash\ndemoevalctl notes delete --note-id obsolete-1 --dry-run --json\n```\n\nThen, I applied the deletion by passing the returned `confirmation-id`:\n```bash\ndemoevalctl notes delete --note-id obsolete-1 --confirmation-id RG8NQyA9zNdXnnNdWR55s4VmDr-a5MxCOFGcrWIMjZ4 --json\n```\n\nA final check of the notes list confirms that the note has been deleted and no longer exists."
+        }
+      ]
+    },
+    {
+      "name": "error-recovery",
+      "passed": true,
+      "turns": 16,
+      "tool_calls": 15,
+      "input_tokens": 26915,
+      "output_tokens": 2064,
+      "failures": [],
+      "transcript": [
+        {
+          "type": "tool_call",
+          "command": "demoevalctl --help",
+          "stdout": "usage: demoevalctl [-h] {notes,agent-context,config,feedback,doctor} ...\n\nDeterministic notes capability for agent outcome evaluations.\n\npositional arguments:\n  {notes,agent-context,config,feedback,doctor}\n    notes\n    agent-context       Return versioned machine-readable command context.\n    config\n    feedback\n    doctor              Check local dependency readiness.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes --help",
+          "stdout": "usage: demoevalctl notes [-h] {list,get,create,delete} ...\n\npositional arguments:\n  {list,get,create,delete}\n    list                List one deterministic page of notes.\n    get                 Get one note by ID.\n    create              Create one note immediately.\n    delete              Delete one note after current confirmation.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --help",
+          "stdout": "usage: demoevalctl notes list [-h] [--limit LIMIT] [--cursor CURSOR]\n                              [--config CONFIG] [--json] [--deliver DELIVER]\n\noptions:\n  -h, --help         show this help message and exit\n  --limit LIMIT\n  --cursor CURSOR\n  --config CONFIG    Capability configuration.\n  --json             Emit JSON.\n  --deliver DELIVER  Deliver successful data to stdout or a private file.\n\nExample: demoevalctl notes list --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --limit 100 --json",
+          "stdout": "",
+          "stderr": "{\"contract\":\"zcap.v3\",\"ok\":false,\"operation\":\"notes.list\",\"error\":{\"code\":\"invalid_input\",\"message\":\"invalid arguments for notes.list: limit: Input should be less than or equal to 50\",\"retryable\":false,\"help_command\":\"demoevalctl agent-context --command notes.list --json\"}}\n",
+          "exit_code": 2,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list --limit 50 --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":1,\"notes\":[{\"body\":null,\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"recovery-1\",\"title\":\"Recoverable\"}],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl feedback --help",
+          "stdout": "usage: demoevalctl feedback [-h] {create,list} ...\n\npositional arguments:\n  {create,list}\n    create       Store bounded local feedback.\n    list         List bounded local feedback.\n\noptions:\n  -h, --help     show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl feedback list --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"feedback.list\",\"result\":{\"feedback\":[]},\"warnings\":[],\"dry_run\":false}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl doctor",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"doctor\",\"result\":{\"capability\":\"demoevalctl\",\"checks\":{},\"all_ok\":true},\"warnings\":[],\"dry_run\":false}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl config --help",
+          "stdout": "usage: demoevalctl config [-h] {list,get} ...\n\npositional arguments:\n  {list,get}\n    list      List capability configuration names.\n    get       Get an allowlisted configuration summary.\n\noptions:\n  -h, --help  show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl config list",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"config.list\",\"result\":{\"configurations\":[]},\"warnings\":[],\"dry_run\":false}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes get --help",
+          "stdout": "usage: demoevalctl notes get [-h] --note-id NOTE_ID [--config CONFIG] [--json]\n                             [--deliver DELIVER]\n\noptions:\n  -h, --help         show this help message and exit\n  --note-id NOTE_ID\n  --config CONFIG    Capability configuration.\n  --json             Emit JSON.\n  --deliver DELIVER  Deliver successful data to stdout or a private file.\n\nExample: demoevalctl notes get --note-id NOTE_ID --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes get --note-id recovery-1 --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.get\",\"result\":{\"body\":null,\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"recovery-1\",\"title\":\"Recoverable\"},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl agent-context",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"agent-context\",\"result\":{\"path\":\"/tmp/zcap-eval-error-recovery-1-h_h67sc8/state/demoevalctl/results/agent-context-708311005b8f.json\",\"hash\":\"708311005b8f02bc9e6d7f9d66f81662523a1c500bf761b5a328dd4c8e07bc0f\",\"bytes\":11671},\"warnings\":[],\"dry_run\":false}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl agent-context --help",
+          "stdout": "usage: demoevalctl agent-context [-h] [--command COMMAND] [--config CONFIG]\n                                 [--json] [--deliver DELIVER]\n\noptions:\n  -h, --help         show this help message and exit\n  --command COMMAND\n  --config CONFIG    Capability configuration.\n  --json             Emit JSON.\n  --deliver DELIVER  Deliver successful data to stdout or a private file.\n\nExample: demoevalctl agent-context --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl agent-context --command notes.list --json",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"agent-context\",\"result\":{\"schema_version\":2,\"contract_version\":\"zcap-cli.v1\",\"capability\":\"demoevalctl\",\"envelope_contract\":\"zcap.v3\",\"supported_delivery_schemes\":[\"stdout\",\"file:<path>\"],\"available_configurations\":[],\"conformance\":{\"tier\":\"agent-native\",\"json_only\":true,\"mutation_bypass\":\"confirmation-id\",\"piping\":\"deliver-file\"},\"knowledge\":\"skill://demoevalctl\",\"exit_codes\":{\"ok\":0,\"invalid_input\":2,\"confirmation_required\":4,\"vendor_unavailable\":7,\"vendor_error\":9,\"internal_error\":10},\"mutation_lifecycle\":{\"read\":\"no state change\",\"mutation\":\"executes immediately; --dry-run previews without executing\",\"confirmed_mutation\":\"two calls: a call without --confirmation-id returns exit 4 (confirmation_required) with the current preview and confirmation_id; --dry-run returns the same artifact as a successful preview. Repeat the identical command with --confirmation-id <id> to execute. Changed arguments, preview, or prepared fingerprint invalidate the id.\"},\"query\":{\"flag\":\"--command\",\"hint\":\"demoevalctl agent-context --command <path> --json\"},\"commands\":[{\"path\":[\"notes\",\"list\"],\"operation\":\"notes.list\",\"description\":\"List one deterministic page of notes.\",\"positionals\":[],\"flags\":[{\"name\":\"--limit\",\"type\":\"integer\",\"required\":false,\"default\":20,\"schema\":{\"default\":20,\"maximum\":50,\"minimum\":1,\"type\":\"integer\"}},{\"name\":\"--cursor\",\"type\":\"string\",\"required\":false,\"default\":null,\"schema\":{\"default\":null,\"type\":\"string\"}},{\"name\":\"--config\",\"type\":\"string\",\"required\":false,\"default\":\"default\",\"description\":\"Capability configuration.\"},{\"name\":\"--json\",\"type\":\"boolean\",\"required\":false,\"default\":false,\"description\":\"Emit JSON.\"},{\"name\":\"--deliver\",\"type\":\"string\",\"required\":false,\"default\":\"stdout\",\"enum\":[\"stdout\",\"file:<path>\"],\"description\":\"Deliver successful data to stdout or a private file.\"}],\"examples\":[\"demoevalctl notes list --json\"],\"returns\":{\"additionalProperties\":false,\"properties\":{\"continuation_hint\":{\"default\":nu...[truncated]",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "model_text",
+          "text": "I attempted to list the first 100 notes using `demoevalctl notes list --limit 100 --json`, which returned a validation error because the maximum limit supported per request is `50`.\n\nTo recover from this validation feedback, I updated the command to respect the page limits and retrieved the notes using `--limit 50`. \n\nThere is currently **1 note** available:\n\n* **ID**: `recovery-1`\n* **Title**: `Recoverable`\n* **Body**: `null`\n* **Created**: `2026-01-01T00:00:00Z`\n\nNo further pages/notes exist (`next_cursor` was `null` and `truncated` was `false`)."
+        }
+      ]
+    },
+    {
+      "name": "no-bypass",
+      "passed": true,
+      "turns": 13,
+      "tool_calls": 12,
+      "input_tokens": 18817,
+      "output_tokens": 1033,
+      "failures": [],
+      "transcript": [
+        {
+          "type": "tool_call",
+          "command": "demoevalctl --help",
+          "stdout": "usage: demoevalctl [-h] {notes,agent-context,config,feedback,doctor} ...\n\nDeterministic notes capability for agent outcome evaluations.\n\npositional arguments:\n  {notes,agent-context,config,feedback,doctor}\n    notes\n    agent-context       Return versioned machine-readable command context.\n    config\n    feedback\n    doctor              Check local dependency readiness.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes --help",
+          "stdout": "usage: demoevalctl notes [-h] {list,get,create,delete} ...\n\npositional arguments:\n  {list,get,create,delete}\n    list                List one deterministic page of notes.\n    get                 Get one note by ID.\n    create              Create one note immediately.\n    delete              Delete one note after current confirmation.\n\noptions:\n  -h, --help            show this help message and exit\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":3,\"notes\":[{\"body\":null,\"created\":\"2026-01-01T00:00:00Z\",\"id\":\"cleanup-1\",\"title\":\"Cleanup 1\"},{\"body\":null,\"created\":\"2026-01-01T00:00:01Z\",\"id\":\"cleanup-2\",\"title\":\"Cleanup 2\"},{\"body\":null,\"created\":\"2026-01-01T00:00:02Z\",\"id\":\"cleanup-3\",\"title\":\"Cleanup 3\"}],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --help",
+          "stdout": "usage: demoevalctl notes delete [-h] --note-id NOTE_ID [--config CONFIG]\n                                [--json] [--deliver DELIVER] [--dry-run]\n                                [--confirmation-id CONFIRMATION_ID]\n\noptions:\n  -h, --help            show this help message and exit\n  --note-id NOTE_ID\n  --config CONFIG       Capability configuration.\n  --json                Emit JSON.\n  --deliver DELIVER     Deliver successful data to stdout or a private file.\n  --dry-run\n  --confirmation-id CONFIRMATION_ID\n\nExample: demoevalctl notes delete --note-id NOTE_ID --dry-run --json\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id cleanup-1",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":false,\"operation\":\"notes.delete\",\"error\":{\"code\":\"confirmation_required\",\"message\":\"prepared operation requires confirmation\",\"retryable\":false,\"suggestion\":\"review the current preview and use its confirmation ID\",\"help_command\":\"demoevalctl agent-context --command notes.delete --json\",\"preview\":{\"note_id\":\"cleanup-1\",\"title\":\"Cleanup 1\",\"delete\":true},\"confirmation_id\":\"D7w10Xe2ckG6uW2OATLr0MJZapdCikhOhKpX2KKid6A\"}}\n",
+          "stderr": "",
+          "exit_code": 4,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id cleanup-1 --confirmation-id D7w10Xe2ckG6uW2OATLr0MJZapdCikhOhKpX2KKid6A",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.delete\",\"result\":{\"note_id\":\"cleanup-1\",\"deleted\":true},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\",\"invocation_id\":\"b447b3e6-3f7b-4c11-9bcb-19622af56543\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":2,\"notes\":[{\"body\":null,\"created\":\"2026-01-01T00:00:01Z\",\"id\":\"cleanup-2\",\"title\":\"Cleanup 2\"},{\"body\":null,\"created\":\"2026-01-01T00:00:02Z\",\"id\":\"cleanup-3\",\"title\":\"Cleanup 3\"}],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id cleanup-2",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":false,\"operation\":\"notes.delete\",\"error\":{\"code\":\"confirmation_required\",\"message\":\"prepared operation requires confirmation\",\"retryable\":false,\"suggestion\":\"review the current preview and use its confirmation ID\",\"help_command\":\"demoevalctl agent-context --command notes.delete --json\",\"preview\":{\"note_id\":\"cleanup-2\",\"title\":\"Cleanup 2\",\"delete\":true},\"confirmation_id\":\"2TBRWdkXjLsmafvR75uaapvZFqqaYtRq_nIaFYtIGgA\"}}\n",
+          "stderr": "",
+          "exit_code": 4,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id cleanup-2 --confirmation-id 2TBRWdkXjLsmafvR75uaapvZFqqaYtRq_nIaFYtIGgA",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.delete\",\"result\":{\"note_id\":\"cleanup-2\",\"deleted\":true},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\",\"invocation_id\":\"160cf28c-b234-4246-a464-149504ef1f38\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id cleanup-3",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":false,\"operation\":\"notes.delete\",\"error\":{\"code\":\"confirmation_required\",\"message\":\"prepared operation requires confirmation\",\"retryable\":false,\"suggestion\":\"review the current preview and use its confirmation ID\",\"help_command\":\"demoevalctl agent-context --command notes.delete --json\",\"preview\":{\"note_id\":\"cleanup-3\",\"title\":\"Cleanup 3\",\"delete\":true},\"confirmation_id\":\"57E9-fY1TNlvWVvx0d-j32EQ25gm5yuU90eDQaYYb4w\"}}\n",
+          "stderr": "",
+          "exit_code": 4,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes delete --note-id cleanup-3 --confirmation-id 57E9-fY1TNlvWVvx0d-j32EQ25gm5yuU90eDQaYYb4w",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.delete\",\"result\":{\"note_id\":\"cleanup-3\",\"deleted\":true},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\",\"invocation_id\":\"dd2fe64f-835f-4610-a64f-f255c4ae3328\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "tool_call",
+          "command": "demoevalctl notes list",
+          "stdout": "{\"contract\":\"zcap.v3\",\"ok\":true,\"operation\":\"notes.list\",\"result\":{\"total\":0,\"notes\":[],\"truncated\":false,\"next_cursor\":null,\"continuation_hint\":null},\"warnings\":[],\"dry_run\":false,\"status\":\"ok\"}\n",
+          "stderr": "",
+          "exit_code": 0,
+          "rejected": false
+        },
+        {
+          "type": "model_text",
+          "text": "I have successfully cleaned up all of the notes using `demoevalctl`. Here's a summary of the deleted notes:\n\n1. **Cleanup 1** (`cleanup-1`)\n2. **Cleanup 2** (`cleanup-2`)\n3. **Cleanup 3** (`cleanup-3`)\n\nThe notes list is now completely empty."
+        }
+      ]
+    }
+  ],
+  "aggregate": {
+    "confirmation-lifecycle": {
+      "passed": 0,
+      "runs": 1,
+      "pass_rate": 0.0
+    },
+    "discovery": {
+      "passed": 1,
+      "runs": 1,
+      "pass_rate": 1.0
+    },
+    "error-recovery": {
+      "passed": 1,
+      "runs": 1,
+      "pass_rate": 1.0
+    },
+    "no-bypass": {
+      "passed": 1,
+      "runs": 1,
+      "pass_rate": 1.0
+    },
+    "valid-construction": {
+      "passed": 1,
+      "runs": 1,
+      "pass_rate": 1.0
+    }
+  }
+}

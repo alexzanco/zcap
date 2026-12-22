@@ -1,0 +1,25 @@
+---
+name: wactl
+description: Read WhatsApp Web chats and messages through one audited, read-only capability CLI.
+---
+
+# wactl
+
+Use `wactl` for audited, read-only WhatsApp Web access. It cannot send messages.
+
+Before a workflow or report, run `wactl session status --account ACCOUNT --json`.
+If an account is not logged in or a command exits 7 with the setup hint, stop and
+ask a human operator to run `wactl setup` at a local terminal. Do not retry-loop:
+the human must scan WhatsApp's QR.
+
+The human must choose the intended capability configuration during setup. For an
+existing session, pass that same configuration explicitly with `--config NAME`;
+account aliases are local to the configuration.
+
+For daily-brief intake, start with `wactl chats list --account ACCOUNT --unread-only
+--json`. Fetch messages sparingly and with a small `--limit`; each call launches a
+browser and takes seconds, not milliseconds. `numbers check` is best-effort only.
+Missed calls appear as chat bubbles in fetched history.
+
+Selector drift is a `vendor_unavailable` error. Report it; do not retry it. Never ask
+this capability to send or change WhatsApp messages: it is read-only by design.

@@ -1,0 +1,45 @@
+[tool.uv.workspace]
+members = [
+    "libs/zcap",
+    "capabilities/mailctl",
+    "capabilities/calctl",
+    "capabilities/taskctl",
+    "capabilities/clickupctl",
+    "capabilities/wactl",
+    "evals",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = [
+    "libs/zcap/src",
+    "libs/zcap/tests",
+    "capabilities/mailctl/src",
+    "capabilities/mailctl/tests",
+    "capabilities/calctl/src",
+    "capabilities/calctl/tests",
+    "capabilities/taskctl/src",
+    "capabilities/taskctl/tests",
+    "capabilities/clickupctl/src",
+    "capabilities/clickupctl/tests",
+    "capabilities/wactl/src",
+    "capabilities/wactl/tests",
+    "evals/src",
+    "evals/tests",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "libs/zcap/tests",
+    "capabilities/mailctl/tests",
+    "capabilities/calctl/tests",
+    "capabilities/taskctl/tests",
+    "capabilities/clickupctl/tests",
+    "capabilities/wactl/tests",
+    "evals/tests",
+]
+addopts = ["--import-mode=importlib"]

@@ -1,0 +1,26 @@
+# Python build/cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local agent workflows and superseded design material
+.agents/
+.claude/
+docs/superseded/
+docs/drafts/

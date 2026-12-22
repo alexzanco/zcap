@@ -1,0 +1,18 @@
+# Start onboarding with:
+# See SETUP.md for private local OAuth onboarding.
+accounts:
+  personal:
+    credentials:
+      client_id: "desktop-oauth-client-id"
+      client_secret: "desktop-oauth-client-secret"
+      refresh_token: "google-refresh-token"
+      token_uri: "https://oauth2.googleapis.com/token"
+      email: "you@example.com"
+    max_messages_per_run: 500
+    max_actions_per_run: 400
+    unsubscribe_budget_seconds: 25.0
+    unsubscribe_timeout_seconds: 6.0
+    label_prefix: "AI/"
+    allowlist_senders: []
+    keep_senders: []
+    rules: []

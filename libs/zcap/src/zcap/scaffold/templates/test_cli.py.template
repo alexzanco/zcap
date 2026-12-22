@@ -1,0 +1,20 @@
+import json
+
+from ${package}.capability import ${package}
+
+
+def test_status_get_and_agent_context(tmp_path, monkeypatch):
+    monkeypatch.setenv("ZCAP_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("ZCAP_STATE_HOME", str(tmp_path / "state"))
+    cli = ${package}.cli()
+
+    status = cli.invoke(["status", "get", "--json"])
+    context = cli.invoke(["agent-context", "--command", "status.get", "--json"])
+
+    assert status.exit_code == 0
+    assert json.loads(status.stdout)["result"] == {
+        "capability": "${name}",
+        "version": "0.1.0",
+    }
+    assert context.exit_code == 0
+    assert json.loads(context.stdout)["result"]["capability"] == "${name}"

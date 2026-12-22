@@ -1,0 +1,1565 @@
+{
+  "schema_version": 4,
+  "contract_version": "zcap-cli.v1",
+  "detail": "full",
+  "capability": "mailctl",
+  "envelope_contract": "zcap.v3",
+  "supported_delivery_schemes": [
+    "stdout",
+    "file:<path>"
+  ],
+  "available_configurations": [
+    "default"
+  ],
+  "conformance": {
+    "tier": "agent-native",
+    "json_only": true,
+    "mutation_bypass": "confirmation-id",
+    "piping": "deliver-file"
+  },
+  "knowledge": "skill://mailctl",
+  "setup": {
+    "command": "mailctl setup",
+    "human_only": true,
+    "agent_instruction": "never run setup; ask the human operator to run it in a terminal"
+  },
+  "exit_codes": {
+    "ok": 0,
+    "invalid_input": 2,
+    "not_found": 3,
+    "confirmation_required": 4,
+    "vendor_unavailable": 7,
+    "vendor_error": 9,
+    "internal_error": 10
+  },
+  "mutation_lifecycle": {
+    "read": "no state change",
+    "mutation": "executes immediately; --dry-run previews without executing",
+    "confirmed_mutation": "two calls: a call without --confirmation-id returns exit 4 (confirmation_required) with the current preview and confirmation_id; --dry-run returns the same artifact as a successful preview. Repeat the identical command with --confirmation-id <id> to execute. Changed arguments, preview, or prepared fingerprint invalidate the id."
+  },
+  "query": {
+    "flags": [
+      "--command",
+      "--full"
+    ],
+    "hint": "mailctl agent-context --command <path> --json; mailctl agent-context --full --json"
+  },
+  "commands": [
+    {
+      "path": [
+        "accounts",
+        "authorize-exchange"
+      ],
+      "operation": "accounts.authorize-exchange",
+      "description": "Finish protected local Google Tasks authorization.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Local account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Local account name."
+        }
+      ],
+      "examples": [
+        "mailctl accounts authorize-exchange --name NAME --dry-run --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "accounts",
+        "authorize-url"
+      ],
+      "operation": "accounts.authorize-url",
+      "description": "Begin protected local Google Tasks authorization.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Local account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Local account name."
+        },
+        {
+          "name": "--oauth-client-file",
+          "type": "path",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Private Google Desktop OAuth client file.",
+            "format": "path",
+            "type": "string"
+          },
+          "description": "Private Google Desktop OAuth client file."
+        },
+        {
+          "name": "--scope",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "input_name": "scopes",
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "mailctl accounts authorize-url --name NAME --oauth-client-file OAUTH_CLIENT_FILE --dry-run --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "accounts",
+        "list"
+      ],
+      "operation": "accounts.list",
+      "description": "List verified Google Tasks accounts.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "mailctl accounts list --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "agent-context"
+      ],
+      "operation": "agent-context",
+      "description": "Return versioned machine-readable command context.",
+      "flags": [
+        {
+          "name": "--command",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--full",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "mailctl agent-context --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "get"
+      ],
+      "operation": "config.get",
+      "description": "Get an allowlisted configuration summary.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "list"
+      ],
+      "operation": "config.list",
+      "description": "List capability configuration names.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "doctor"
+      ],
+      "operation": "doctor",
+      "description": "Check local dependency readiness.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "apply"
+      ],
+      "operation": "mail.apply",
+      "description": "Apply one confirmed triage plan.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--decisions",
+          "type": "json-file",
+          "required": true,
+          "default": null,
+          "schema": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One agent-proposed classification for a fetched message.",
+              "properties": {
+                "category": {
+                  "enum": [
+                    "action-needed",
+                    "fyi",
+                    "newsletter-wanted",
+                    "bulk-unwanted",
+                    "spam-ish",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "label": {
+                  "default": null,
+                  "type": "string"
+                },
+                "reason": {
+                  "default": "",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "category"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--include-archived",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "mailctl mail apply --account ACCOUNT --decisions DECISIONS --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "description": "Terminal result of executing a prepared triage plan.",
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "type": "string"
+          },
+          "needs_your_attention": {
+            "items": {
+              "additionalProperties": false,
+              "description": "A proposed decision after mailbox safety precedence is applied.",
+              "properties": {
+                "actions": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "category": {
+                  "enum": [
+                    "action-needed",
+                    "fyi",
+                    "newsletter-wanted",
+                    "bulk-unwanted",
+                    "spam-ish",
+                    "unknown",
+                    "protected",
+                    "out-of-scope",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "notes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "reason": {
+                  "default": "",
+                  "type": "string"
+                },
+                "requested": {
+                  "enum": [
+                    "action-needed",
+                    "fyi",
+                    "newsletter-wanted",
+                    "bulk-unwanted",
+                    "spam-ish",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "sender": {
+                  "default": "",
+                  "type": "string"
+                },
+                "subject": {
+                  "default": "",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "requested",
+                "category"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "processed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "default": "ok",
+            "enum": [
+              "ok",
+              "partial"
+            ],
+            "type": "string"
+          },
+          "unsubscribe_deferred": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unsubscribed": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account",
+          "processed"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "digest"
+      ],
+      "operation": "mail.digest",
+      "description": "Summarize recent mailbox mutation activity.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--hours",
+          "type": "integer",
+          "required": false,
+          "default": 24,
+          "schema": {
+            "default": 24,
+            "maximum": 8784,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "mailctl mail digest --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "description": "Typed summary of recent mail mutation outcomes.",
+        "properties": {
+          "account": {
+            "default": null,
+            "type": "string"
+          },
+          "actions": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "attempts": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One mutation invocation projected into a digest.",
+              "properties": {
+                "account": {
+                  "default": null,
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "invocation_id": {
+                  "default": null,
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "stage": {
+                  "default": null,
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "operation",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "hours": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "invocations": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One mutation invocation projected into a digest.",
+              "properties": {
+                "account": {
+                  "default": null,
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "invocation_id": {
+                  "default": null,
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "stage": {
+                  "default": null,
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "operation",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "legacy": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One mutation invocation projected into a digest.",
+              "properties": {
+                "account": {
+                  "default": null,
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "invocation_id": {
+                  "default": null,
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "stage": {
+                  "default": null,
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "operation",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "stage_counts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "hours",
+          "actions",
+          "attempts"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "fetch"
+      ],
+      "operation": "mail.fetch",
+      "description": "Fetch one bounded Gmail page.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 500,
+          "schema": {
+            "default": 500,
+            "maximum": 5000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--query",
+          "type": "string",
+          "required": false,
+          "default": "is:unread in:inbox",
+          "schema": {
+            "default": "is:unread in:inbox",
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "mailctl mail fetch --account ACCOUNT --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "description": "One bounded Gmail fetch page exposed to triage callers.",
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "archived_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "failed_to_fetch": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "additionalProperties": false,
+              "description": "Bounded message data exposed to classification policy and agents.",
+              "properties": {
+                "account": {
+                  "default": null,
+                  "type": "string"
+                },
+                "archived": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "date": {
+                  "default": "",
+                  "type": "string"
+                },
+                "from": {
+                  "default": "",
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "keep": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "labels": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "protected": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "rule_category": {
+                  "default": null,
+                  "enum": [
+                    "action-needed",
+                    "fyi",
+                    "newsletter-wanted",
+                    "bulk-unwanted",
+                    "spam-ish",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "sender": {
+                  "default": "",
+                  "type": "string"
+                },
+                "snippet": {
+                  "default": "",
+                  "type": "string"
+                },
+                "subject": {
+                  "default": "",
+                  "type": "string"
+                },
+                "unsubscribe": {
+                  "additionalProperties": false,
+                  "description": "Bounded unsubscribe facts derived from trusted metadata headers.",
+                  "properties": {
+                    "available": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "mailto": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "one_click": {
+                      "default": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "query": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "requested": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "top_senders": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          },
+          "warning": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "total",
+          "requested",
+          "query",
+          "archived_count"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "labels",
+        "create"
+      ],
+      "operation": "mail.labels.ensure",
+      "description": "Idempotently ensure labels by name.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "input_name": "names",
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "mailctl mail labels create --account ACCOUNT --name NAME --dry-run --json"
+      ],
+      "returns": {
+        "type": "object",
+        "description": "Mapping from requested Gmail label name to provider label ID.",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "labels",
+        "list"
+      ],
+      "operation": "mail.labels.list",
+      "description": "List Gmail labels.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "mailctl mail labels list --account ACCOUNT --json"
+      ],
+      "returns": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "account",
+          "labels"
+        ],
+        "additionalProperties": false
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "messages",
+        "get"
+      ],
+      "operation": "mail.gws-read",
+      "description": "Get one Gmail message through the allowlisted vendor read.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--params",
+          "type": "json",
+          "required": false,
+          "default": {},
+          "schema": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        }
+      ],
+      "examples": [
+        "mailctl mail messages get --account ACCOUNT --json"
+      ],
+      "returns": {
+        "type": "object",
+        "description": "Allowlisted bounded Gmail provider read response.",
+        "additionalProperties": true
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "threads",
+        "get"
+      ],
+      "operation": "mail.gws-read",
+      "description": "Get one Gmail thread through the allowlisted vendor read.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--params",
+          "type": "json",
+          "required": false,
+          "default": {},
+          "schema": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        }
+      ],
+      "examples": [
+        "mailctl mail threads get --account ACCOUNT --json"
+      ],
+      "returns": {
+        "type": "object",
+        "description": "Allowlisted bounded Gmail provider read response.",
+        "additionalProperties": true
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "mail",
+        "unsubscribe"
+      ],
+      "operation": "mail.unsubscribe",
+      "description": "Unsubscribe one message after current confirmation.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--message-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--timeout",
+          "type": "number",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "exclusiveMinimum": 0,
+            "maximum": 60,
+            "type": "number"
+          }
+        }
+      ],
+      "examples": [
+        "mailctl mail unsubscribe --account ACCOUNT --message-id MESSAGE_ID --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "description": "Bounded terminal result of one unsubscribe attempt.",
+        "properties": {
+          "method": {
+            "enum": [
+              "one-click",
+              "mailto",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unsubscribed",
+              "manual-needed"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "method"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    }
+  ]
+}

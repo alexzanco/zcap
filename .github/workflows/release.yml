@@ -1,0 +1,87 @@
+name: Release
+
+# Push a tag to publish one distribution to PyPI:
+#   zcap-vX.Y.Z      -> zcap-python
+#   <tool>-vX.Y.Z    -> zcap-<tool>   (calctl, clickupctl, mailctl, taskctl, wactl)
+# The tag version must equal the version in that package's pyproject.toml.
+# PyPI trusts this workflow through a Trusted Publisher; no token is stored.
+
+on:
+  push:
+    tags:
+      - "zcap-v*"
+      - "calctl-v*"
+      - "clickupctl-v*"
+      - "mailctl-v*"
+      - "taskctl-v*"
+      - "wactl-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.which.outputs.package }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Work out the package from the tag
+        id: which
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          name="${TAG%-v*}"
+          version="${TAG##*-v}"
+          if [ "$name" = zcap ]; then
+            package=zcap-python; dir=libs/zcap
+          else
+            package="zcap-$name"; dir="capabilities/$name"
+          fi
+          declared=$(python3 -c "import tomllib,sys; print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "$dir/pyproject.toml")
+          if [ "$declared" != "$version" ]; then
+            echo "::error::tag $TAG says $version, $dir/pyproject.toml says $declared"; exit 1
+          fi
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: |
+          uv sync --all-packages --locked
+          uv run ruff check .
+          uv run pytest -q
+
+      - name: Build
+        run: uv build --package "${{ steps.which.outputs.package }}" --out-dir dist
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/${{ needs.build.outputs.package }}/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

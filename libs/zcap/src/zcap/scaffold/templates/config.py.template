@@ -1,0 +1,16 @@
+"""Capability configuration for ${name}."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict
+
+
+class ${class_name}Config(BaseModel):
+    """Named configuration for ${name}."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @classmethod
+    def for_onboarding(cls) -> ${class_name}Config:
+        """Return an empty configuration for explicit onboarding operations."""
+        return cls()

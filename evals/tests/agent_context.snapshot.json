@@ -1,0 +1,650 @@
+{
+  "schema_version": 4,
+  "contract_version": "zcap-cli.v1",
+  "detail": "full",
+  "capability": "demoevalctl",
+  "envelope_contract": "zcap.v3",
+  "supported_delivery_schemes": [
+    "stdout",
+    "file:<path>"
+  ],
+  "available_configurations": [
+    "default"
+  ],
+  "conformance": {
+    "tier": "agent-native",
+    "json_only": true,
+    "mutation_bypass": "confirmation-id",
+    "piping": "deliver-file"
+  },
+  "knowledge": "skill://demoevalctl",
+  "setup": {
+    "command": "demoevalctl setup",
+    "human_only": true,
+    "agent_instruction": "never run setup; ask the human operator to run it in a terminal"
+  },
+  "exit_codes": {
+    "ok": 0,
+    "invalid_input": 2,
+    "not_found": 3,
+    "confirmation_required": 4,
+    "vendor_unavailable": 7,
+    "vendor_error": 9,
+    "internal_error": 10
+  },
+  "mutation_lifecycle": {
+    "read": "no state change",
+    "mutation": "executes immediately; --dry-run previews without executing",
+    "confirmed_mutation": "two calls: a call without --confirmation-id returns exit 4 (confirmation_required) with the current preview and confirmation_id; --dry-run returns the same artifact as a successful preview. Repeat the identical command with --confirmation-id <id> to execute. Changed arguments, preview, or prepared fingerprint invalidate the id."
+  },
+  "query": {
+    "flags": [
+      "--command",
+      "--full"
+    ],
+    "hint": "demoevalctl agent-context --command <path> --json; demoevalctl agent-context --full --json"
+  },
+  "commands": [
+    {
+      "path": [
+        "agent-context"
+      ],
+      "operation": "agent-context",
+      "description": "Return versioned machine-readable command context.",
+      "flags": [
+        {
+          "name": "--command",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--full",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "demoevalctl agent-context --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "get"
+      ],
+      "operation": "config.get",
+      "description": "Get an allowlisted configuration summary.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "list"
+      ],
+      "operation": "config.list",
+      "description": "List capability configuration names.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "doctor"
+      ],
+      "operation": "doctor",
+      "description": "Check local dependency readiness.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "notes",
+        "create"
+      ],
+      "operation": "notes.create",
+      "description": "Create one note immediately.",
+      "flags": [
+        {
+          "name": "--body",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--note-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "demoevalctl notes create --note-id NOTE_ID --title TITLE --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "default": null,
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "notes",
+        "delete"
+      ],
+      "operation": "notes.delete",
+      "description": "Delete one note after current confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--note-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "demoevalctl notes delete --note-id NOTE_ID --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "default": true,
+            "type": "boolean"
+          },
+          "note_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "notes",
+        "get"
+      ],
+      "operation": "notes.get",
+      "description": "Get one note by ID.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--note-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "demoevalctl notes get --note-id NOTE_ID --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "default": null,
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "notes",
+        "list"
+      ],
+      "operation": "notes.list",
+      "description": "List one deterministic page of notes.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 20,
+          "schema": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "examples": [
+        "demoevalctl notes list --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "default": null,
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "created"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total",
+          "notes",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    }
+  ]
+}

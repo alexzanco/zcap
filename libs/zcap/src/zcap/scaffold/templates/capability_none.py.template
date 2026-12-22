@@ -1,0 +1,18 @@
+"""Capability authoring module for ${name}."""
+
+from zcap import Capability
+
+from ${package} import __version__
+from ${package}.config import ${class_name}Config
+
+${package} = Capability("${name}", config=${class_name}Config)
+# For non-flat schemas, register one guided flow with register_setup_flow().
+
+
+@${package}.read
+def status_get():
+    """Get this capability's package status."""
+    return {"capability": "${name}", "version": __version__}
+
+
+main = ${package}.run

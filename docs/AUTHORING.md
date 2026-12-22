@@ -1,0 +1,484 @@
+# Authoring a capability
+
+## 1. What you're building
+
+A capability packages one business domain as an agent-native, audited,
+confirmation-bound capability CLI. A [skill](../CONTEXT.md) supplies judgment;
+the capability CLI owns mechanics and policy; `zcap` supplies the shared lifecycle
+and bounded envelopes. See [Architecture](architecture.md) for the full three-layer
+shape and [CONTEXT.md](../CONTEXT.md) for the terms used here.
+
+## 2. The minimal capability
+
+Save this as `hello.py`:
+
+```python doctest-target
+from pydantic import BaseModel
+
+from zcap import Capability
+
+
+class HelloConfig(BaseModel):
+    greeting: str = "Hello"
+
+
+hello = Capability("helloctl", config=HelloConfig)
+
+
+@hello.read
+def greetings_get(name: str):
+    """Greet one name."""
+    return {"message": f"Hello, {name}!"}
+
+
+if __name__ == "__main__":
+    hello.run()
+```
+
+Run it with scratch configuration and state roots:
+
+```bash
+export ZCAP_CONFIG_HOME="$(mktemp -d)/config"
+export ZCAP_STATE_HOME="$(mktemp -d)/state"
+uv run python hello.py greetings get --name World --json
+echo $?
+uv run python hello.py agent-context --command greetings.get --json
+```
+
+The operation exits `0` and emits this real envelope:
+
+```json
+{"contract":"zcap.v3","ok":true,"operation":"greetings.get","result":{"message":"Hello, World!"},"warnings":[],"dry_run":false,"status":"ok"}
+```
+
+`agent-context` describes the operation, flags, return shape, envelope contract,
+exit codes, and `skill://helloctl` knowledge pointer. It is the machine-readable
+contract an agent should inspect instead of scraping human help.
+
+No configuration file was needed because every `HelloConfig` field has a default.
+That fallback is in memory: it does not create a file. If any field is required, a
+missing file is an `invalid_input` error rather than an implicit configuration.
+
+## 3. Configuration
+
+A capability configuration is a named, selectable binding to a real-world account,
+board, or tenant. Define it as a Pydantic schema. The selected YAML lives at
+`$ZCAP_CONFIG_HOME/<capability>/<name>.yaml`, or under the platform XDG config
+home when the override is absent, and must have mode `0600`.
+
+For the example, `helloctl/default.yaml` may contain:
+
+```yaml
+greeting: Ahoy
+```
+
+With that private file in place, these return the available names and a safe
+summary:
+
+```bash
+chmod 600 "$ZCAP_CONFIG_HOME/helloctl/default.yaml"
+uv run python hello.py config list --json
+uv run python hello.py config get --name default --json
+```
+
+```json
+{"contract":"zcap.v3","ok":true,"operation":"config.list","result":{"configurations":["default"]},"warnings":[],"dry_run":false}
+{"contract":"zcap.v3","ok":true,"operation":"config.get","result":{"name":"default","summary":{"greeting":"Ahoy"}},"warnings":[],"dry_run":false}
+```
+
+The derived summary recursively replaces secret-shaped fields such as `password`,
+`token`, and `credentials` with `[REDACTED]`. For a stricter allowlist, pass
+`config_summary=lambda value: {"region": value.region}` to `Capability`.
+
+Local onboarding is an explicit exception to normal configuration loading. A
+schema can expose `for_onboarding()` and pass it as
+`onboarding_config=Config.for_onboarding`; only operations declared with
+`onboarding=OnboardingMode.IF_CONFIG_MISSING` may use it. Existing invalid or
+insecure configuration never falls back to onboarding defaults.
+
+## 4. The three operation modes
+
+- `@capability.read` is for operations that do not change state.
+- `@capability.mutation` dispatches an immediate, consequential operation; use it
+  for idempotent capability-owned setup such as creating a missing label. It
+  exposes `--dry-run`, but not `--confirmation-id`.
+- `@capability.confirmed_mutation` first prepares immutable state, then requires a
+  matching confirmation before dispatch. It exposes both `--dry-run` and
+  `--confirmation-id`.
+
+The generated context preserves `traits.consequential` and also names the exact
+mode in `traits.mode`; `traits.requires_confirmation` distinguishes the one-call
+and two-call mutation lifecycles mechanically.
+
+A confirmed handler returns `PreparedOperation`. Its `preview` is what the caller
+reviews, its `fingerprint` binds relevant current state, and its `execute` closure
+runs only after confirmation. Execution receives `ExecutionContext`, whose
+`checkpoint(stage, detail)` records durable progress, and returns an
+`OperationOutcome` with the result, honest `ok` or `partial` status, and optional
+terminal audit detail.
+
+This complete replacement for the read handler demonstrates the shape:
+
+```python
+from pydantic import BaseModel
+
+from zcap import Capability, OperationOutcome, PreparedOperation
+
+
+class HelloConfig(BaseModel):
+    greeting: str = "Hello"
+
+
+hello = Capability("helloctl", config=HelloConfig)
+
+
+@hello.confirmed_mutation
+def greetings_create(name: str):
+    """Create one greeting."""
+
+    def execute(context):
+        context.checkpoint("greeting-created", {"name": name})
+        return OperationOutcome({"created": name})
+
+    return PreparedOperation(
+        preview={"create": name},
+        fingerprint={"name": name},
+        execute=execute,
+    )
+
+
+if __name__ == "__main__":
+    hello.run()
+```
+
+Save it as `confirmed.py`. Preview first, retain the returned ID, and repeat the
+unchanged invocation:
+
+```bash
+preview=$(uv run python confirmed.py greetings create --name World --dry-run --json)
+printf '%s\n' "$preview"
+confirmation_id=$(printf '%s' "$preview" | jq -r '.result.confirmation_id')
+uv run python confirmed.py greetings create --name World \
+  --confirmation-id "$confirmation_id" --json
+```
+
+The real outputs below trim only the generated confirmation and invocation values:
+
+```json
+{"contract":"zcap.v3","ok":true,"operation":"greetings.create","result":{"planned":{"create":"World"},"confirmation_id":"<generated>"},"warnings":[],"dry_run":true}
+{"contract":"zcap.v3","ok":true,"operation":"greetings.create","result":{"created":"World"},"warnings":[],"dry_run":false,"status":"ok","invocation_id":"<generated>"}
+```
+
+Changing an argument, preview, or fingerprint changes the confirmation ID. The ID
+binds the prepared artifact; it is not approval or authorization by itself.
+
+## 5. Arguments
+
+Use typed scalar parameters for the common case. Their names become `--kebab-case`
+flags and Pydantic still validates them. Use an explicit `BaseModel` when fields
+need cross-field validation or a shared domain type. `Annotated` plus Pydantic
+`Field` carries constraints and descriptions; `CliValue` selects `json`,
+`json-file`, or `path` parsing, and `CliFlag` selects a public flag name.
+Pydantic constraints such as lengths, patterns, numeric bounds, formats, and
+list element schemas automatically surface in each agent-context flag's `schema`.
+List-valued CLI flags also advertise `repeatable: true` when each occurrence adds
+one element. When `CliFlag` changes the public name, detailed schema v3 also emits
+`input_name` with the canonical `OperationRequest.raw_args` field name; for
+example, `--limit` may declare `input_name: "max_results"`.
+
+```python
+import json
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import BaseModel, Field, model_validator
+
+from zcap import CliFlag, CliValue
+
+
+class ImportArgs(BaseModel):
+    source: Annotated[Path, CliValue("path"), CliFlag("--from")]
+    rows: Annotated[list[dict], CliValue("json-file")]
+    limit: Annotated[int, Field(gt=0, le=100)] = 20
+    start: int | None = None
+    end: int | None = None
+
+    @model_validator(mode="after")
+    def ordered_range(self):
+        if self.start is not None and self.end is not None and self.start > self.end:
+            raise ValueError("start must not exceed end")
+        return self
+```
+
+The handler name `tasks_get` derives path `tasks get` and operation
+`tasks.get`. Override either with `path=("tasks", "show")` or
+`operation="task.read"`. After declaring the canonical operation, add a fixed-arg
+view with `capability.alias(path=("tasks", "mine"), of="tasks.list",
+fixed_args={"owner": "me"})`.
+
+## 6. Dependencies
+
+Dependencies are injected by annotation. Register each factory once; it receives
+the selected `CapabilityConfiguration`, including both its name and validated
+value. The handler stays focused on domain behavior.
+
+```python
+from zcap import CapabilityConfiguration
+
+
+class GreetingStore:
+    def __init__(self, greeting: str):
+        self.greeting = greeting
+
+
+hello.dependency(
+    GreetingStore,
+    lambda binding: GreetingStore(binding.value.greeting),
+)
+
+
+@hello.read
+def greetings_render(name: str, store: GreetingStore):
+    """Render one configured greeting."""
+    return {"message": f"{store.greeting}, {name}!"}
+
+
+@hello.read
+def configurations_get(binding: CapabilityConfiguration[HelloConfig]):
+    """Return the selected safe configuration identity."""
+    return {"configuration": binding.name}
+```
+
+The dependency factory is lazy and one instance is reused within a registry
+build. A missing factory fails closed before the handler runs.
+
+## 7. Audit and safety defaults
+
+The default audit projection includes only non-null scalar arguments and omits
+secret-shaped names. Use `audit=` when the useful safe detail is different, for
+example `audit=lambda args: {"name_length": len(args.name)}`. Audit projections
+may receive the same typed dependencies as handlers.
+
+Envelopes and audit detail must never contain OAuth client material, authorization
+responses, refresh tokens, credential YAML, full credential models, or hidden
+terminal input. Project capability-owned identifiers and bounded counts instead.
+Large normal results are moved to a private digest-named result file by the shared
+envelope finalizer.
+
+## 8. Google onboarding preset
+
+Keep Google setup namespaced and register the shared preset with capability-local
+identity, merge, and safe projection hooks. This runnable shape uses placeholders
+only; real capabilities should perform vendor verification in `verify_identity`.
+
+```python
+from pydantic import BaseModel
+
+from zcap import Capability
+from zcap.vendors.google_onboarding import register_google_onboarding
+
+
+class GoogleConfig(BaseModel):
+    accounts: dict[str, object] = {}
+
+    @classmethod
+    def for_onboarding(cls):
+        return cls(accounts={})
+
+
+google = Capability(
+    "googlectl",
+    config=GoogleConfig,
+    onboarding_config=GoogleConfig.for_onboarding,
+)
+
+
+def verify_identity(_credentials, _config_dir):
+    return "example@invalid"
+
+
+def merge_account(selected, name, credentials):
+    return selected.model_copy(update={"accounts": {**selected.accounts, name: credentials}})
+
+
+def project_accounts(selected):
+    return {"accounts": sorted(selected.accounts), "total": len(selected.accounts)}
+
+
+register_google_onboarding(
+    google,
+    scopes=("https://www.googleapis.com/auth/example.readonly",),
+    verify_identity=verify_identity,
+    merge_account=merge_account,
+    project_accounts=project_accounts,
+)
+```
+
+The local operator begins with `googlectl accounts authorize-url --name personal
+--oauth-client-file CLIENT_FILE.json --json`, then runs `googlectl accounts
+authorize-exchange --name personal --json` and pastes the redirect into the hidden
+terminal prompt. Never place the redirect, client contents, address, or tokens in
+arguments, documentation, chat, envelopes, or a skill.
+
+## 9. Interactive setup
+
+Every capability CLI reserves `<capability> setup` for guided, human-only first
+time setup. It requires a terminal and never becomes an operation. Agents see a
+top-level agent-context pointer instructing them to ask the human operator to run
+it; `Capability.invoke()` never prompts and continues to reject `setup` as an
+unknown operation.
+
+The default flow supports flat configuration schemas whose required fields are
+strings, integers, floats, booleans, paths, or optional forms of those types. It
+prompts secret-shaped fields through hidden input, validates the complete model,
+and writes it with `config.write_config`. For a schema needing domain guidance,
+register one flow with `capability.register_setup_flow(flow)`.
+
+The Google onboarding preset registers its guided flow automatically unless the
+capability already registered one. It drives `accounts authorize-url`, accepts the
+redirect only through hidden terminal input, drives `accounts authorize-exchange`,
+and finishes with `doctor`.
+
+Setup flows drive vendor authorization and state changes through declared
+operations via `SetupContext.invoke_or_abort`; they do not call provider adapters
+or write vendor state directly. Capability configuration writes use
+`config.write_config` or a declared operation. Hidden values are passed explicitly
+in `OperationRequest.raw_args` and must never be emitted.
+
+Custom setup must prompt for and validate the selected configuration name before
+account or other setup choices, then carry that name through every load, write,
+doctor call, dependency construction, and next-step example. Any account-keyed
+persistent state must include that selected configuration name in its contained
+private path. See [Configuration and deployment](configuration-and-deployment.md)
+for the installer model and isolation limits.
+
+## Capability shape
+
+A capability is normally a cohesive business domain, but may be a curated external
+system when its accounts, policy, audit, and authority naturally move together.
+Either shape must own bounded models, a stable curated operation allowlist,
+configuration, confirmation, audit, and vendor error translation. Do not mirror a
+vendor API or create a shared provider abstraction until two real adapters require
+one; see [ADR-0015](adr/0015-capability-cohesion-and-curated-system-surfaces.md).
+
+## 10. The contract snapshot
+
+Commit the generated `agent-context` as the capability CLI's public contract and
+test it through the shared helper:
+
+```python
+from pathlib import Path
+
+from zcap.testing import assert_agent_context_snapshot
+
+from taskctl.capability import taskctl
+
+
+SNAPSHOT = Path(__file__).with_name("agent_context.snapshot.json")
+
+
+def test_agent_context_matches_committed_snapshot():
+    snapshot = json.loads(SNAPSHOT.read_text())
+    assert snapshot["detail"] == "full"
+    assert_agent_context_snapshot(taskctl.cli(), SNAPSHOT)
+```
+
+When an operation, flag, example, return shape, or trait changes, the unified diff
+is the breaking-change detector. Regenerate deliberately, review the diff, and
+commit the snapshot with the intended surface change. `taskctl` is the full example
+for configuration, dependencies, all three operation modes, Google onboarding,
+auditing, and this snapshot seam; `mailctl` and `calctl` use the same derived style.
+
+Schema v3 uses progressive disclosure: ordinary `agent-context --json` returns an
+inline `detail: "index"` discovery record; `--command <path>` returns
+`detail: "command"` with one complete operation; and `--full` returns
+`detail: "full"` with the full contract. Detailed records add per-flag `schema`
+fragments, `repeatable` for repeated flags, exact `traits.mode` and
+`traits.requires_confirmation`, and the top-level `mutation_lifecycle` protocol.
+Snapshots explicitly render `detail="full"`. Describe successful executed data with
+`returns=<ResultModel>`, where `ResultModel` is a Pydantic model; zcap projects its
+serialization schema, inlines nested references, validates the handler result, and
+serializes the value in JSON mode. Manual dictionary schemas and `returns=None`
+remain descriptive only. For a confirmed mutation, `returns` describes the
+executed result, not its preview or confirmation-required artifact. A read
+contract mismatch becomes a bounded, non-retryable internal error. Because a
+mutation may already have changed state, its mismatch returns `ok: true`,
+`status: "partial"`, the invocation ID, no invalid result content, and a warning
+that it must not be retried automatically.
+
+### Embedding without the CLI
+
+Use the same capability object when an in-process runtime needs the public
+surface without argparse or process I/O. `capability.describe()` returns the
+versioned agent context, and `capability.invoke(OperationRequest(...))` returns
+an `InvocationResult` containing the finalized envelope and stable exit code:
+
+```python
+from zcap import OperationRequest
+
+context = hello.describe()
+detailed_context = hello.describe(command="greetings.get", detail="command")
+result = hello.invoke(
+    OperationRequest(operation="greetings.get", raw_args={"name": "Ada"})
+)
+```
+
+An operation-only request uses canonical Pydantic field names and never inherits
+fixed arguments from one of its command views. To invoke an exact view, add its
+path; normalization, view defaults, fixed arguments, and declared onboarding then
+run behind the facade:
+
+```python
+result = hello.invoke(
+    OperationRequest(
+        operation="provider.read",
+        raw_args={"id": "one"},
+        command_path=("provider", "records", "get"),
+    )
+)
+```
+
+Transports should select `command_path` and use each flag's `input_name` when it is
+present; they must not reproduce normalization or author onboarding controls.
+Built-in operations have strict argument models at the same entry point: required
+values, defaults, and unexpected-input rejection behave consistently for direct
+and CLI calls. A hidden-input operation
+never prompts through `Capability.invoke()`; the embedding caller must provide
+the hidden value explicitly in `OperationRequest.raw_args`.
+
+## 11. Shipping
+
+Start a new capability with `zcap new <name>` in any directory; it creates
+`<cwd>/<name>`. In this repository's detected uv workspace, `uv run zcap new
+<name>` instead creates `capabilities/<name>` and registers the workspace member.
+The generated package, tests, snapshot, skill, and setup stubs are the recommended
+shipping baseline.
+
+Expose the CLI from the capability package:
+
+```toml
+[project.scripts]
+taskctl = "taskctl.capability:main"
+
+[tool.uv.sources]
+zcap-python = { workspace = true }
+```
+
+Add the package directory to the root `tool.uv.workspace.members`. Ship a
+`skill/SKILL.md` beside the capability: the skill owns judgment—when to act, what
+to collect, and when to stop—while the capability CLI owns mechanics and policy.
+The skill must call the capability CLI, never its vendor tool.
+
+Run the repository's canonical validation from the root:
+
+```bash
+uv sync --all-packages --locked
+uv run ruff check .
+uv run pytest -q
+uv build --package zcap-python
+uv build --package zcap-mailctl
+uv build --package zcap-calctl
+uv build --package zcap-taskctl
+uv build --package zcap-clickupctl
+uv build --package zcap-wactl
+```

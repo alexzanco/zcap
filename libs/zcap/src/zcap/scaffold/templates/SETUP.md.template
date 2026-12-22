@@ -1,0 +1,24 @@
+# Set up ${name}
+
+## Install
+
+Inside a uv workspace, run `uv sync --all-packages`. For a standalone capability,
+run `uv sync` and ensure `zcap-python` (the distribution that provides
+the `zcap` package) is resolvable from a published index or a
+`[tool.uv.sources]` entry you control.
+
+Run `${name} doctor`, then use the guided human setup:
+
+```bash
+${name} setup
+```
+
+The wizard creates a named capability configuration, collects secret-shaped
+values only through hidden prompts, and runs doctor. Document any vendor-specific
+preparation here.
+
+## Scripted alternative
+
+Document the declared operations that reproduce setup without the wizard. Follow
+`docs/AUTHORING.md`, especially the private-file and onboarding rules. Setup is
+intentionally local and human-run.

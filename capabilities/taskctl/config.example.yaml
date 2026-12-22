@@ -1,0 +1,13 @@
+# Begin protected local onboarding with:
+# taskctl accounts authorize-url --name personal --oauth-client-file /private/path/client.json
+# See SETUP.md; do not hand-edit real refresh tokens.
+accounts:
+  personal:
+    credentials:
+      type: authorized_user
+      client_id: "desktop-oauth-client-id"
+      client_secret: "desktop-oauth-client-secret"
+      refresh_token: "google-refresh-token"
+      token_uri: "https://oauth2.googleapis.com/token"
+      email: "you@example.com"
+    default_tasklist_id: "@default"

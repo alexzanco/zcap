@@ -1,0 +1,5 @@
+/libs/zcap/src/zcap/envelope.py @alexzanco
+/libs/zcap/src/zcap/declare.py @alexzanco
+/libs/zcap/src/zcap/agent_context.py @alexzanco
+/libs/zcap/src/zcap/vocabulary.py @alexzanco
+/.github/workflows/ @alexzanco

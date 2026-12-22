@@ -1,0 +1,40 @@
+"""Shared primitives for capability CLIs."""
+
+from importlib.metadata import version
+
+from zcap.capability import Capability
+from zcap.declare import CapabilityDeclaration, CliFlag, CliValue
+from zcap.doctor import check_binary, check_importable
+from zcap.errors import ConfigError, VendorError, VendorUnavailable, ZcapError
+from zcap.operation import ExecutionContext, OperationOutcome, PreparedOperation
+from zcap.runtime import (
+    CapabilityConfiguration,
+    InvocationResult,
+    OnboardingMode,
+    OperationRequest,
+)
+from zcap.vendors.google_onboarding import register_google_onboarding
+
+__version__ = version("zcap-python")
+
+__all__ = [
+    "Capability",
+    "CapabilityDeclaration",
+    "CliValue",
+    "CliFlag",
+    "PreparedOperation",
+    "OperationOutcome",
+    "ExecutionContext",
+    "CapabilityConfiguration",
+    "OnboardingMode",
+    "OperationRequest",
+    "InvocationResult",
+    "ZcapError",
+    "VendorError",
+    "VendorUnavailable",
+    "ConfigError",
+    "check_binary",
+    "check_importable",
+    "register_google_onboarding",
+    "__version__",
+]

@@ -1,0 +1,554 @@
+"""Declared operations and allowlisted capability dispatch."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ValidationError
+
+from zcap import audit, envelope
+from zcap.errors import ZcapError
+
+type JSONValue = (
+    None | bool | int | float | str | list["JSONValue"] | dict[str, "JSONValue"]
+)
+AuditDetail = Callable[[BaseModel], Mapping[str, JSONValue]]
+BASE_OUTCOME_STATUSES = frozenset({"ok", "partial"})
+OutcomeStatus = str  # "ok", "partial", or a capability-declared status
+Checkpoint = Callable[[str, Mapping[str, JSONValue]], None]
+Dispatch = Callable[[BaseModel], Any]
+Prepare = Callable[[BaseModel], "PreparedOperation"]
+OperationMode = Literal["read", "mutation", "confirmed_mutation"]
+_OPERATION_CONSTRUCTOR = object()
+
+
+@dataclass(frozen=True)
+class OperationOutcome:
+    """The observable result and honest terminal status of a mutation."""
+
+    result: Any
+    status: OutcomeStatus = "ok"
+    audit_detail: Mapping[str, JSONValue] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.status, str) or not self.status:
+            raise ValueError(f"invalid operation outcome status: {self.status!r}")
+        if self.audit_detail is not None:
+            _validated_mapping(self.audit_detail, label="outcome audit detail")
+
+
+@dataclass(frozen=True)
+class ExecutionContext:
+    """Correlation and checkpoint authority for confirmed execution only."""
+
+    invocation_id: str
+    checkpoint: Checkpoint
+
+
+@dataclass(frozen=True)
+class PreparedOperation:
+    """One immutable prepared mutation and its captured execution."""
+
+    preview: JSONValue
+    fingerprint: JSONValue
+    execute: Callable[[ExecutionContext], OperationOutcome]
+
+    def __post_init__(self) -> None:
+        json.dumps(self.preview, allow_nan=False)
+        json.dumps(self.fingerprint, allow_nan=False)
+
+
+def _empty_audit_detail(_args: BaseModel) -> Mapping[str, JSONValue]:
+    return {}
+
+
+def _validated_mapping(
+    detail: Mapping[str, JSONValue], *, label: str
+) -> dict[str, JSONValue]:
+    if not isinstance(detail, Mapping):
+        raise TypeError(f"{label} must be a mapping")
+    if not all(isinstance(key, str) for key in detail):
+        raise TypeError(f"{label} keys must be strings")
+    projected = dict(detail)
+    json.dumps(projected, allow_nan=False)
+    return projected
+
+
+def _confirmation_id(
+    *,
+    capability: str,
+    config_name: str,
+    operation: str,
+    args: BaseModel,
+    preview: JSONValue,
+    fingerprint: JSONValue,
+) -> str:
+    artifact = {
+        "contract": "zcap-prepared-operation.v2",
+        "capability": capability,
+        "config_name": config_name,
+        "operation": operation,
+        "arguments": args.model_dump(mode="json"),
+        "preview": preview,
+        "fingerprint": fingerprint,
+    }
+    canonical = json.dumps(
+        artifact,
+        allow_nan=False,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    # Lowercase RFC 4648 base32 (a-z, 2-7): never starts with "-", so the id is
+    # safe as a separate argv token (`--confirmation-id <id>`) and in shells.
+    return (
+        base64.b32encode(hashlib.sha256(canonical).digest())
+        .decode()
+        .rstrip("=")
+        .lower()
+    )
+
+
+@dataclass(frozen=True, init=False)
+class Operation:
+    """One typed operation constructed in exactly one supported mode."""
+
+    name: str
+    args_model: type[BaseModel]
+    _mode: OperationMode
+    _dispatch: Dispatch | None
+    _prepare: Prepare | None
+    audit_detail: AuditDetail
+    result_model: type[BaseModel] | None
+
+    def __init__(
+        self,
+        constructor: object,
+        name: str,
+        args_model: type[BaseModel],
+        mode: OperationMode,
+        dispatch: Dispatch | None,
+        prepare: Prepare | None,
+        audit_detail: AuditDetail,
+        result_model: type[BaseModel] | None,
+    ) -> None:
+        if constructor is not _OPERATION_CONSTRUCTOR:
+            raise TypeError("use an Operation named constructor")
+        object.__setattr__(self, "name", name)
+        object.__setattr__(self, "args_model", args_model)
+        object.__setattr__(self, "_mode", mode)
+        object.__setattr__(self, "_dispatch", dispatch)
+        object.__setattr__(self, "_prepare", prepare)
+        object.__setattr__(self, "audit_detail", audit_detail)
+        object.__setattr__(self, "result_model", result_model)
+
+    @classmethod
+    def read(
+        cls,
+        name: str,
+        args_model: type[BaseModel],
+        dispatch: Dispatch,
+        *,
+        audit_detail: AuditDetail = _empty_audit_detail,
+        result_model: type[BaseModel] | None = None,
+    ) -> Operation:
+        return cls(
+            _OPERATION_CONSTRUCTOR,
+            name,
+            args_model,
+            "read",
+            dispatch,
+            None,
+            audit_detail,
+            result_model,
+        )
+
+    @classmethod
+    def mutation(
+        cls,
+        name: str,
+        args_model: type[BaseModel],
+        dispatch: Dispatch,
+        *,
+        audit_detail: AuditDetail = _empty_audit_detail,
+        result_model: type[BaseModel] | None = None,
+    ) -> Operation:
+        return cls(
+            _OPERATION_CONSTRUCTOR,
+            name,
+            args_model,
+            "mutation",
+            dispatch,
+            None,
+            audit_detail,
+            result_model,
+        )
+
+    @classmethod
+    def confirmed_mutation(
+        cls,
+        name: str,
+        args_model: type[BaseModel],
+        prepare: Prepare,
+        *,
+        audit_detail: AuditDetail = _empty_audit_detail,
+        result_model: type[BaseModel] | None = None,
+    ) -> Operation:
+        return cls(
+            _OPERATION_CONSTRUCTOR,
+            name,
+            args_model,
+            "confirmed_mutation",
+            None,
+            prepare,
+            audit_detail,
+            result_model,
+        )
+
+    @property
+    def mutates(self) -> bool:
+        return self._mode != "read"
+
+    @property
+    def requires_confirmation(self) -> bool:
+        return self._mode == "confirmed_mutation"
+
+
+class OperationRegistry:
+    """An explicit allowlist of operations for one capability."""
+
+    def __init__(
+        self, capability: str, *, declared_statuses: frozenset[str] = frozenset()
+    ) -> None:
+        self.capability = capability
+        self._outcome_statuses = BASE_OUTCOME_STATUSES | declared_statuses
+        self._operations: dict[str, Operation] = {}
+
+    def register(self, operation: Operation) -> None:
+        if operation.name in self._operations:
+            raise ValueError(f"duplicate operation: {operation.name}")
+        self._operations[operation.name] = operation
+
+    def names(self) -> list[str]:
+        return sorted(self._operations)
+
+    def _record(
+        self,
+        operation: str,
+        *,
+        config_name: str,
+        mutates: bool,
+        dry_run: bool,
+        confirmation_matched: bool,
+        status: str,
+        detail: dict[str, JSONValue] | None = None,
+        invocation_id: str | None = None,
+        stage: str | None = None,
+    ) -> None:
+        audit.record(
+            self.capability,
+            config_name=config_name,
+            operation=operation,
+            mutates=mutates,
+            dry_run=dry_run,
+            confirmation_matched=confirmation_matched,
+            status=status,
+            detail=detail,
+            invocation_id=invocation_id,
+            stage=stage,
+        )
+
+    def invoke(
+        self,
+        name: str,
+        *,
+        raw_args: dict[str, Any],
+        config_name: str,
+        dry_run: bool,
+        confirmation_id: str | None,
+    ) -> dict[str, Any]:
+        """Validate, prepare, confirm, dispatch, and audit one operation."""
+        operation = self._operations.get(name)
+        if operation is None:
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=False,
+                dry_run=dry_run,
+                confirmation_matched=False,
+                status="error",
+            )
+            raise ZcapError(
+                f"unknown operation {name!r}; valid operations: "
+                f"{', '.join(self.names())}",
+                code="unknown_operation",
+                valid_values=self.names(),
+                help_command=f"{self.capability} agent-context --json",
+            )
+        try:
+            args = operation.args_model.model_validate(raw_args)
+        except ValidationError as error:
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=operation.mutates,
+                dry_run=dry_run,
+                confirmation_matched=False,
+                status="error",
+            )
+            fields = "; ".join(
+                (
+                    (".".join(str(part) for part in item["loc"]) + ": ")
+                    if item["loc"]
+                    else ""
+                )
+                + item["msg"]
+                for item in error.errors()
+            )
+            valid_values: list[str] = []
+            for item in error.errors():
+                expected = item.get("ctx", {}).get("expected")
+                if item.get("type") == "literal_error" and isinstance(expected, str):
+                    valid_values.extend(
+                        part.strip().strip("'") for part in expected.split("or")
+                    )
+            raise ZcapError(
+                f"invalid arguments for {name}: {fields}",
+                code="invalid_input",
+                valid_values=valid_values or None,
+                help_command=f"{self.capability} agent-context --command {name} --json",
+            ) from error
+        try:
+            detail = _validated_mapping(
+                operation.audit_detail(args), label="audit detail"
+            )
+        except Exception as error:
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=operation.mutates,
+                dry_run=dry_run,
+                confirmation_matched=False,
+                status="error",
+            )
+            raise ZcapError(
+                f"invalid audit detail for {name}", code="invalid_audit_detail"
+            ) from error
+
+        invocation_id = str(uuid4())
+        prepared = operation._prepare(args) if operation.requires_confirmation else None
+        current_confirmation_id = (
+            _confirmation_id(
+                capability=self.capability,
+                config_name=config_name,
+                operation=name,
+                args=args,
+                preview=prepared.preview,
+                fingerprint=prepared.fingerprint,
+            )
+            if prepared is not None
+            else None
+        )
+        if operation.requires_confirmation and (
+            dry_run
+            or not isinstance(confirmation_id, str)
+            or not hmac.compare_digest(confirmation_id, current_confirmation_id or "")
+        ):
+            assert prepared is not None
+            status = "dry_run" if dry_run else "confirmation_required"
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=True,
+                dry_run=dry_run,
+                confirmation_matched=False,
+                status=status,
+                detail=detail,
+            )
+            response_detail = {
+                "preview": prepared.preview,
+                "confirmation_id": current_confirmation_id,
+            }
+            if dry_run:
+                return envelope.ok(
+                    name,
+                    {
+                        "planned": prepared.preview,
+                        "confirmation_id": current_confirmation_id,
+                    },
+                    dry_run=True,
+                )
+            failure = envelope.fail(
+                name,
+                ZcapError(
+                    "prepared operation requires confirmation",
+                    code=status,
+                    suggestion=(
+                        "review the current preview and use its confirmation ID"
+                    ),
+                    help_command=(
+                        f"{self.capability} agent-context --command {name} --json"
+                    ),
+                ),
+            )
+            failure["error"].update(response_detail)
+            return failure
+
+        if dry_run:
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=operation.mutates,
+                dry_run=True,
+                confirmation_matched=False,
+                status="dry_run",
+                detail=detail,
+            )
+            return envelope.ok(name, {"planned": str(args)}, dry_run=True)
+
+        matched = operation.requires_confirmation
+        if operation.mutates:
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=True,
+                dry_run=False,
+                confirmation_matched=matched,
+                status="started",
+                detail=detail,
+                invocation_id=invocation_id,
+                stage="dispatch",
+            )
+
+        def checkpoint(stage: str, stage_detail: Mapping[str, JSONValue]) -> None:
+            safe = _validated_mapping(stage_detail, label="checkpoint detail")
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=True,
+                dry_run=False,
+                confirmation_matched=True,
+                status="checkpoint",
+                detail={**detail, **safe},
+                invocation_id=invocation_id,
+                stage=stage,
+            )
+
+        try:
+            if prepared is not None:
+                outcome = prepared.execute(ExecutionContext(invocation_id, checkpoint))
+            else:
+                assert operation._dispatch is not None
+                dispatched = operation._dispatch(args)
+                outcome = (
+                    dispatched
+                    if isinstance(dispatched, OperationOutcome)
+                    else OperationOutcome(dispatched)
+                )
+        except Exception:
+            try:
+                self._record(
+                    name,
+                    config_name=config_name,
+                    mutates=operation.mutates,
+                    dry_run=False,
+                    confirmation_matched=matched,
+                    status="error",
+                    detail=detail,
+                    invocation_id=invocation_id if operation.mutates else None,
+                    stage="terminal" if operation.mutates else None,
+                )
+            except Exception:
+                pass
+            raise
+
+        if outcome.status not in self._outcome_statuses:
+            raise ValueError(f"invalid operation outcome status: {outcome.status}")
+        serialized_result = outcome.result
+        if operation.result_model is not None:
+            try:
+                serialized_result = operation.result_model.model_validate(
+                    outcome.result
+                ).model_dump(mode="json", by_alias=True)
+            except Exception:
+                if not operation.mutates:
+                    try:
+                        self._record(
+                            name,
+                            config_name=config_name,
+                            mutates=False,
+                            dry_run=False,
+                            confirmation_matched=False,
+                            status="error",
+                            detail=detail,
+                        )
+                    except Exception:
+                        pass
+                    return envelope.fail(
+                        name, RuntimeError("result violated declared contract")
+                    )
+
+                warning = (
+                    "mutation completed but its result violated the declared "
+                    "contract and must not be retried automatically"
+                )
+                try:
+                    self._record(
+                        name,
+                        config_name=config_name,
+                        mutates=True,
+                        dry_run=False,
+                        confirmation_matched=matched,
+                        status="partial",
+                        detail=detail,
+                        invocation_id=invocation_id,
+                        stage="terminal",
+                    )
+                except Exception:
+                    pass
+                result = envelope.ok(
+                    name,
+                    {"outcome_available": False},
+                    warnings=[warning],
+                )
+                result["status"] = "partial"
+                result["invocation_id"] = invocation_id
+                return result
+
+        outcome_detail = (
+            _validated_mapping(outcome.audit_detail, label="outcome audit detail")
+            if outcome.audit_detail is not None
+            else {}
+        )
+        warning: str | None = None
+        try:
+            self._record(
+                name,
+                config_name=config_name,
+                mutates=operation.mutates,
+                dry_run=False,
+                confirmation_matched=matched,
+                status=outcome.status,
+                detail={**detail, **outcome_detail},
+                invocation_id=invocation_id if operation.mutates else None,
+                stage="terminal" if operation.mutates else None,
+            )
+        except Exception:
+            warning = (
+                "audit finalization failed after the operation completed; the result "
+                "is preserved and should not be retried automatically"
+            )
+        result = envelope.ok(
+            name, serialized_result, warnings=[warning] if warning else None
+        )
+        result["status"] = outcome.status
+        if operation.mutates:
+            result["invocation_id"] = invocation_id
+        return result

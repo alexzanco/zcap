@@ -1,0 +1,11 @@
+# Start onboarding with:
+# See SETUP.md for private local OAuth onboarding.
+accounts:
+  personal:
+    credentials:
+      client_id: "desktop-oauth-client-id"
+      client_secret: "desktop-oauth-client-secret"
+      refresh_token: "google-refresh-token"
+      token_uri: "https://oauth2.googleapis.com/token"
+      email: "you@example.com"
+    default_calendar_id: primary

@@ -1,0 +1,1907 @@
+{
+  "schema_version": 4,
+  "contract_version": "zcap-cli.v1",
+  "detail": "full",
+  "capability": "taskctl",
+  "envelope_contract": "zcap.v3",
+  "supported_delivery_schemes": [
+    "stdout",
+    "file:<path>"
+  ],
+  "available_configurations": [
+    "default"
+  ],
+  "conformance": {
+    "tier": "agent-native",
+    "json_only": true,
+    "mutation_bypass": "confirmation-id",
+    "piping": "deliver-file"
+  },
+  "knowledge": "skill://taskctl",
+  "setup": {
+    "command": "taskctl setup",
+    "human_only": true,
+    "agent_instruction": "never run setup; ask the human operator to run it in a terminal"
+  },
+  "exit_codes": {
+    "ok": 0,
+    "invalid_input": 2,
+    "not_found": 3,
+    "confirmation_required": 4,
+    "vendor_unavailable": 7,
+    "vendor_error": 9,
+    "internal_error": 10
+  },
+  "mutation_lifecycle": {
+    "read": "no state change",
+    "mutation": "executes immediately; --dry-run previews without executing",
+    "confirmed_mutation": "two calls: a call without --confirmation-id returns exit 4 (confirmation_required) with the current preview and confirmation_id; --dry-run returns the same artifact as a successful preview. Repeat the identical command with --confirmation-id <id> to execute. Changed arguments, preview, or prepared fingerprint invalidate the id."
+  },
+  "query": {
+    "flags": [
+      "--command",
+      "--full"
+    ],
+    "hint": "taskctl agent-context --command <path> --json; taskctl agent-context --full --json"
+  },
+  "commands": [
+    {
+      "path": [
+        "accounts",
+        "authorize-exchange"
+      ],
+      "operation": "accounts.authorize-exchange",
+      "description": "Finish protected local Google Tasks authorization.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Local account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Local account name."
+        }
+      ],
+      "examples": [
+        "taskctl accounts authorize-exchange --name NAME --dry-run --json"
+      ],
+      "returns": {
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "accounts",
+        "authorize-url"
+      ],
+      "operation": "accounts.authorize-url",
+      "description": "Begin protected local Google Tasks authorization.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Local account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Local account name."
+        },
+        {
+          "name": "--oauth-client-file",
+          "type": "path",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Private Google Desktop OAuth client file.",
+            "format": "path",
+            "type": "string"
+          },
+          "description": "Private Google Desktop OAuth client file."
+        }
+      ],
+      "examples": [
+        "taskctl accounts authorize-url --name NAME --oauth-client-file OAUTH_CLIENT_FILE --dry-run --json"
+      ],
+      "returns": {
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "accounts",
+        "list"
+      ],
+      "operation": "accounts.list",
+      "description": "List verified Google Tasks accounts.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "taskctl accounts list --json"
+      ],
+      "returns": {
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "agent-context"
+      ],
+      "operation": "agent-context",
+      "description": "Return versioned machine-readable command context.",
+      "flags": [
+        {
+          "name": "--command",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--full",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "taskctl agent-context --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "get"
+      ],
+      "operation": "config.get",
+      "description": "Get an allowlisted configuration summary.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "list"
+      ],
+      "operation": "config.list",
+      "description": "List capability configuration names.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "doctor"
+      ],
+      "operation": "doctor",
+      "description": "Check local dependency readiness.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasklists",
+        "get"
+      ],
+      "operation": "tasklists.get",
+      "description": "Get one task list.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        }
+      ],
+      "examples": [
+        "taskctl tasklists get --account ACCOUNT --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "updated": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasklists",
+        "list"
+      ],
+      "operation": "tasklists.list",
+      "description": "List one page of task lists.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 1000,
+          "schema": {
+            "default": 1000,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "examples": [
+        "taskctl tasklists list --account personal --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "tasklists": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "updated": {
+                  "default": null,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "total",
+          "tasklists"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "create"
+      ],
+      "operation": "tasks.create",
+      "description": "Create one task after current confirmation.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--due",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "format": "date",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--notes",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--parent-task-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--previous-task-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--request-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "taskctl tasks create --account personal --request-id TASK-1 --title Study --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "task": {
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "assigned": {
+                "default": false,
+                "type": "boolean"
+              },
+              "assignment_surface": {
+                "default": null,
+                "enum": [
+                  "DOCUMENT",
+                  "SPACE",
+                  "GMAIL",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              "completed": {
+                "default": null,
+                "type": "string"
+              },
+              "due": {
+                "default": null,
+                "format": "date",
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "notes": {
+                "default": null,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "parent": {
+                "default": null,
+                "type": "string"
+              },
+              "position": {
+                "default": null,
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "needsAction",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              "tasklist_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "web_view_link": {
+                "default": null,
+                "type": "string"
+              }
+            },
+            "required": [
+              "account",
+              "tasklist_id",
+              "id",
+              "title",
+              "status"
+            ],
+            "type": "object"
+          },
+          "tasklist_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "tasklist_id",
+          "task"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "delete"
+      ],
+      "operation": "tasks.delete",
+      "description": "Delete one current non-assigned task.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Google task ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Google task ID."
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        }
+      ],
+      "examples": [
+        "taskctl tasks delete --account personal --task-id TASK_ID --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "deleted": {
+            "default": true,
+            "type": "boolean"
+          },
+          "task_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "tasklist_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "tasklist_id",
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "get"
+      ],
+      "operation": "tasks.get",
+      "description": "Get one task.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Google task ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Google task ID."
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        }
+      ],
+      "examples": [
+        "taskctl tasks get --account ACCOUNT --task-id TASK_ID --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "assigned": {
+            "default": false,
+            "type": "boolean"
+          },
+          "assignment_surface": {
+            "default": null,
+            "enum": [
+              "DOCUMENT",
+              "SPACE",
+              "GMAIL",
+              "UNKNOWN"
+            ],
+            "type": "string"
+          },
+          "completed": {
+            "default": null,
+            "type": "string"
+          },
+          "due": {
+            "default": null,
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "default": null,
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "parent": {
+            "default": null,
+            "type": "string"
+          },
+          "position": {
+            "default": null,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "needsAction",
+              "completed"
+            ],
+            "type": "string"
+          },
+          "tasklist_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "web_view_link": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "tasklist_id",
+          "id",
+          "title",
+          "status"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "list"
+      ],
+      "operation": "tasks.list",
+      "description": "List one page of tasks.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 100,
+          "schema": {
+            "default": 100,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--show-assigned",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--show-completed",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        }
+      ],
+      "examples": [
+        "taskctl tasks list --account personal --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "tasklist_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "account": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "assigned": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "assignment_surface": {
+                  "default": null,
+                  "enum": [
+                    "DOCUMENT",
+                    "SPACE",
+                    "GMAIL",
+                    "UNKNOWN"
+                  ],
+                  "type": "string"
+                },
+                "completed": {
+                  "default": null,
+                  "type": "string"
+                },
+                "due": {
+                  "default": null,
+                  "format": "date",
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "notes": {
+                  "default": null,
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "parent": {
+                  "default": null,
+                  "type": "string"
+                },
+                "position": {
+                  "default": null,
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "needsAction",
+                    "completed"
+                  ],
+                  "type": "string"
+                },
+                "tasklist_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "web_view_link": {
+                  "default": null,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account",
+                "tasklist_id",
+                "id",
+                "title",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "tasklist_id",
+          "total",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "move"
+      ],
+      "operation": "tasks.move",
+      "description": "Move one current non-assigned task.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--destination-tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--first",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--parent-task-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--previous-task-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Google task ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Google task ID."
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        },
+        {
+          "name": "--top-level",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        }
+      ],
+      "examples": [
+        "taskctl tasks move --account personal --task-id TASK_ID --top-level --first --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "task": {
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "assigned": {
+                "default": false,
+                "type": "boolean"
+              },
+              "assignment_surface": {
+                "default": null,
+                "enum": [
+                  "DOCUMENT",
+                  "SPACE",
+                  "GMAIL",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              "completed": {
+                "default": null,
+                "type": "string"
+              },
+              "due": {
+                "default": null,
+                "format": "date",
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "notes": {
+                "default": null,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "parent": {
+                "default": null,
+                "type": "string"
+              },
+              "position": {
+                "default": null,
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "needsAction",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              "tasklist_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "web_view_link": {
+                "default": null,
+                "type": "string"
+              }
+            },
+            "required": [
+              "account",
+              "tasklist_id",
+              "id",
+              "title",
+              "status"
+            ],
+            "type": "object"
+          },
+          "tasklist_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "tasklist_id",
+          "task"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "update"
+      ],
+      "operation": "tasks.update",
+      "description": "Update one current non-assigned task.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured account name."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--due",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "format": "date",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--notes",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "needsAction",
+            "completed"
+          ],
+          "schema": {
+            "default": null,
+            "enum": [
+              "needsAction",
+              "completed"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Google task ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Google task ID."
+        },
+        {
+          "name": "--tasklist-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Override task list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Override task list ID."
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "taskctl tasks update --account personal --task-id TASK_ID --status completed --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "task": {
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "assigned": {
+                "default": false,
+                "type": "boolean"
+              },
+              "assignment_surface": {
+                "default": null,
+                "enum": [
+                  "DOCUMENT",
+                  "SPACE",
+                  "GMAIL",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              "completed": {
+                "default": null,
+                "type": "string"
+              },
+              "due": {
+                "default": null,
+                "format": "date",
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "notes": {
+                "default": null,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "parent": {
+                "default": null,
+                "type": "string"
+              },
+              "position": {
+                "default": null,
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "needsAction",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              "tasklist_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "web_view_link": {
+                "default": null,
+                "type": "string"
+              }
+            },
+            "required": [
+              "account",
+              "tasklist_id",
+              "id",
+              "title",
+              "status"
+            ],
+            "type": "object"
+          },
+          "tasklist_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "tasklist_id",
+          "task"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    }
+  ]
+}

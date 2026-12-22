@@ -1,0 +1,55 @@
+name: Agent outcome evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Gemini model ID
+        required: true
+        default: gemini-3.5-flash
+        type: string
+      repeat:
+        description: Repetitions per scenario
+        required: true
+        default: "3"
+        type: string
+      min_pass_rate:
+        description: Minimum aggregate pass rate per scenario
+        required: true
+        default: "0.67"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: true
+
+      - name: Sync workspace
+        run: uv sync --all-packages --locked
+
+      - name: Run agent outcome evals
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: >-
+          uv run python -m zcap_evals
+          --model "${{ inputs.model }}"
+          --repeat "${{ inputs.repeat }}"
+          --min-pass-rate "${{ inputs.min_pass_rate }}"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zcap-agent-outcome-evals
+          path: evals/results/*.json
+          if-no-files-found: error

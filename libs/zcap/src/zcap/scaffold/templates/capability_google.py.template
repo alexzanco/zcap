@@ -1,0 +1,49 @@
+"""Capability authoring module for ${name}."""
+
+from zcap import Capability, check_binary, register_google_onboarding
+
+from ${package} import __version__
+from ${package}.config import ${class_name}Config
+
+${package} = Capability(
+    "${name}",
+    config=${class_name}Config,
+    doctor_checks=(lambda: check_binary("gws"),),
+    onboarding_config=${class_name}Config.for_onboarding,
+)
+
+
+def verify_identity(_credentials, _config_dir):
+    raise NotImplementedError(
+        "implement identity verification — see docs/AUTHORING.md §8"
+    )
+
+
+def merge_account(_selected, _name, _credentials):
+    raise NotImplementedError(
+        "implement account merge — see docs/AUTHORING.md §8"
+    )
+
+
+def project_accounts(_selected):
+    raise NotImplementedError(
+        "implement safe account projection — see docs/AUTHORING.md §8"
+    )
+
+
+register_google_onboarding(
+    ${package},
+    scopes=(),
+    verify_identity=verify_identity,
+    merge_account=merge_account,
+    project_accounts=project_accounts,
+)
+
+
+@${package}.read
+def status_get():
+    """Get this capability's package status."""
+    return {"capability": "${name}", "version": __version__}
+
+
+main = ${package}.run

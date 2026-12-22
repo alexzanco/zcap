@@ -1,0 +1,2826 @@
+{
+  "schema_version": 4,
+  "contract_version": "zcap-cli.v1",
+  "detail": "full",
+  "capability": "clickupctl",
+  "envelope_contract": "zcap.v3",
+  "supported_delivery_schemes": [
+    "stdout",
+    "file:<path>"
+  ],
+  "available_configurations": [
+    "default"
+  ],
+  "conformance": {
+    "tier": "agent-native",
+    "json_only": true,
+    "mutation_bypass": "confirmation-id",
+    "piping": "deliver-file"
+  },
+  "knowledge": "skill://clickupctl",
+  "setup": {
+    "command": "clickupctl setup",
+    "human_only": true,
+    "agent_instruction": "never run setup; ask the human operator to run it in a terminal"
+  },
+  "exit_codes": {
+    "ok": 0,
+    "invalid_input": 2,
+    "not_found": 3,
+    "confirmation_required": 4,
+    "vendor_unavailable": 7,
+    "vendor_error": 9,
+    "internal_error": 10
+  },
+  "mutation_lifecycle": {
+    "read": "no state change",
+    "mutation": "executes immediately; --dry-run previews without executing",
+    "confirmed_mutation": "two calls: a call without --confirmation-id returns exit 4 (confirmation_required) with the current preview and confirmation_id; --dry-run returns the same artifact as a successful preview. Repeat the identical command with --confirmation-id <id> to execute. Changed arguments, preview, or prepared fingerprint invalidate the id."
+  },
+  "query": {
+    "flags": [
+      "--command",
+      "--full"
+    ],
+    "hint": "clickupctl agent-context --command <path> --json; clickupctl agent-context --full --json"
+  },
+  "commands": [
+    {
+      "path": [
+        "agent-context"
+      ],
+      "operation": "agent-context",
+      "description": "Return versioned machine-readable command context.",
+      "flags": [
+        {
+          "name": "--command",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--full",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "clickupctl agent-context --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "comments",
+        "create"
+      ],
+      "operation": "comments.create",
+      "description": "Add a comment after current confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--text",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl comments create --task-id TASK_ID --text 'Called' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "default": null,
+            "type": "string"
+          },
+          "url": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "comments",
+        "list"
+      ],
+      "operation": "comments.list",
+      "description": "List comments for one ClickUp task, including a lead task.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 25,
+          "schema": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 50,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl comments list --task-id TASK_ID --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "comments": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "author": {
+                  "default": null,
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "date": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "text": {
+                  "default": null,
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "text_truncated": {
+                  "default": false,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "comments",
+          "total"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "get"
+      ],
+      "operation": "config.get",
+      "description": "Get an allowlisted configuration summary.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "list"
+      ],
+      "operation": "config.list",
+      "description": "List capability configuration names.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "doctor"
+      ],
+      "operation": "doctor",
+      "description": "Check local dependency readiness.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "hierarchy",
+        "get"
+      ],
+      "operation": "hierarchy.get",
+      "description": "Get spaces, folders and lists (with ids) of the configured workspace.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--space",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Only this space ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Only this space ID."
+        }
+      ],
+      "examples": [
+        "clickupctl hierarchy get --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "spaces": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "folders": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "lists": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "alias": {
+                              "default": null,
+                              "type": "string"
+                            },
+                            "id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 256,
+                              "type": "string"
+                            },
+                            "task_count": {
+                              "default": null,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "name": {
+                        "maxLength": 256,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "lists"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "lists": {
+                  "description": "Lists outside any folder.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "alias": {
+                        "default": null,
+                        "type": "string"
+                      },
+                      "id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "name": {
+                        "maxLength": 256,
+                        "type": "string"
+                      },
+                      "task_count": {
+                        "default": null,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "folders",
+                "lists"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "spaces"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "leads",
+        "create"
+      ],
+      "operation": "leads.create",
+      "description": "Create one lead after current confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--due-date",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--priority",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "urgent",
+            "high",
+            "normal",
+            "low"
+          ],
+          "schema": {
+            "default": null,
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "name": "--request-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl leads create --request-id LEAD-1 --name 'Ada' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "default": null,
+            "type": "string"
+          },
+          "url": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "leads",
+        "export"
+      ],
+      "operation": "leads.export",
+      "description": "Export the full pipeline and comments for backup or migration.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--include-closed",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "schema": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl leads export --deliver file:/tmp/pipeline.json --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "description": "Backup-only raw ClickUp task/comment mappings; all other results are bounded.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "lead_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "leads": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "list_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "list_id",
+          "lead_count",
+          "leads"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "leads",
+        "get"
+      ],
+      "operation": "leads.get",
+      "description": "Get one lead.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--lead-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl leads get --lead-id LEAD_ID --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "lead": {
+            "additionalProperties": false,
+            "properties": {
+              "date_created": {
+                "default": null,
+                "type": "string"
+              },
+              "date_updated": {
+                "default": null,
+                "type": "string"
+              },
+              "description": {
+                "default": null,
+                "type": "string"
+              },
+              "description_truncated": {
+                "default": false,
+                "type": "boolean"
+              },
+              "due_date": {
+                "default": null,
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "priority": {
+                "default": null,
+                "enum": [
+                  "urgent",
+                  "high",
+                  "normal",
+                  "low"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "default": null,
+                "maxLength": 256,
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "url": {
+                "default": null,
+                "maxLength": 2048,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "lead"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "leads",
+        "list"
+      ],
+      "operation": "leads.list",
+      "description": "List one page of leads from the configured pipeline.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--include-closed",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 25,
+          "schema": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl leads list --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
+          "leads": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date_created": {
+                  "default": null,
+                  "type": "string"
+                },
+                "date_updated": {
+                  "default": null,
+                  "type": "string"
+                },
+                "description": {
+                  "default": null,
+                  "type": "string"
+                },
+                "description_truncated": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "due_date": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "priority": {
+                  "default": null,
+                  "enum": [
+                    "urgent",
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "default": null,
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                "url": {
+                  "default": null,
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "leads",
+          "total"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "leads",
+        "update"
+      ],
+      "operation": "leads.update",
+      "description": "Update one lead after current confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--due-date",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--lead-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--priority",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "urgent",
+            "high",
+            "normal",
+            "low"
+          ],
+          "schema": {
+            "default": null,
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl leads update --lead-id LEAD_ID --status 'ARCHIVED' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "default": null,
+            "type": "string"
+          },
+          "url": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "lists",
+        "create"
+      ],
+      "operation": "lists.create",
+      "description": "Create one list in a workspace folder or space after confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--folder",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Folder ID to create in.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Folder ID to create in."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--space",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Space ID, for a list outside any folder.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Space ID, for a list outside any folder."
+        }
+      ],
+      "examples": [
+        "clickupctl lists create --folder FOLDER_ID --name 'Schools relocation' --description 'Done when: ...' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "lists",
+        "get"
+      ],
+      "operation": "lists.get",
+      "description": "Get one list: name, description, folder, statuses and its closed status.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured alias or ClickUp list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured alias or ClickUp list ID."
+        }
+      ],
+      "examples": [
+        "clickupctl lists get --list 901234 --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "list": {
+            "additionalProperties": false,
+            "properties": {
+              "alias": {
+                "default": null,
+                "type": "string"
+              },
+              "closed_status": {
+                "default": null,
+                "type": "string"
+              },
+              "description": {
+                "default": null,
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "folder_id": {
+                "default": null,
+                "type": "string"
+              },
+              "folder_name": {
+                "default": null,
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "space_id": {
+                "default": null,
+                "type": "string"
+              },
+              "statuses": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "list"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "lists",
+        "update"
+      ],
+      "operation": "lists.update",
+      "description": "Rename a list or replace its description after confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Configured alias or ClickUp list ID.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Configured alias or ClickUp list ID."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl lists update --list 901234 --description 'Done when: ...' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "create"
+      ],
+      "operation": "tasks.create",
+      "description": "Create one generic ClickUp task after current confirmation.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--due-date",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--priority",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "urgent",
+            "high",
+            "normal",
+            "low"
+          ],
+          "schema": {
+            "default": null,
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "name": "--request-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl tasks create --request-id TASK-1 --title 'Follow up' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "default": null,
+            "type": "string"
+          },
+          "url": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "get"
+      ],
+      "operation": "tasks.get",
+      "description": "Get one generic ClickUp task.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl tasks get --task-id TASK_ID --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "task": {
+            "additionalProperties": false,
+            "properties": {
+              "date_created": {
+                "default": null,
+                "type": "string"
+              },
+              "date_updated": {
+                "default": null,
+                "type": "string"
+              },
+              "description": {
+                "default": null,
+                "type": "string"
+              },
+              "description_truncated": {
+                "default": false,
+                "type": "boolean"
+              },
+              "due_date": {
+                "default": null,
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "list_alias": {
+                "default": null,
+                "type": "string"
+              },
+              "list_id": {
+                "default": null,
+                "type": "string"
+              },
+              "priority": {
+                "default": null,
+                "enum": [
+                  "urgent",
+                  "high",
+                  "normal",
+                  "low"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "default": null,
+                "maxLength": 256,
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "title": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "url": {
+                "default": null,
+                "maxLength": 2048,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "list"
+      ],
+      "operation": "tasks.list",
+      "description": "List one page of generic ClickUp tasks from a selected list.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--include-closed",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 25,
+          "schema": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl tasks list --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date_created": {
+                  "default": null,
+                  "type": "string"
+                },
+                "date_updated": {
+                  "default": null,
+                  "type": "string"
+                },
+                "description": {
+                  "default": null,
+                  "type": "string"
+                },
+                "description_truncated": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "due_date": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "list_alias": {
+                  "default": null,
+                  "type": "string"
+                },
+                "list_id": {
+                  "default": null,
+                  "type": "string"
+                },
+                "priority": {
+                  "default": null,
+                  "enum": [
+                    "urgent",
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "default": null,
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                "title": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "url": {
+                  "default": null,
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tasks",
+          "total"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "search"
+      ],
+      "operation": "tasks.search",
+      "description": "Search tasks across lists of the configured workspace by status and dates.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--done-after",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "description": "Closed on or after this date; implies --include-closed.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "description": "Closed on or after this date; implies --include-closed."
+        },
+        {
+          "name": "--due-after",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--due-before",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--include-closed",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 50,
+          "schema": {
+            "default": 50,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--list",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "input_name": "lists",
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Aliases or list IDs; omit to search the whole workspace."
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--updated-after",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl tasks search --list 901234 --due-before 2026-12-11 --json",
+        "clickupctl tasks search --done-after 2026-12-09 --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date_created": {
+                  "default": null,
+                  "type": "string"
+                },
+                "date_updated": {
+                  "default": null,
+                  "type": "string"
+                },
+                "description": {
+                  "default": null,
+                  "type": "string"
+                },
+                "description_truncated": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "due_date": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "list_alias": {
+                  "default": null,
+                  "type": "string"
+                },
+                "list_id": {
+                  "default": null,
+                  "type": "string"
+                },
+                "priority": {
+                  "default": null,
+                  "enum": [
+                    "urgent",
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "default": null,
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                "title": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "url": {
+                  "default": null,
+                  "maxLength": 2048,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tasks",
+          "total"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "tasks",
+        "update"
+      ],
+      "operation": "tasks.update",
+      "description": "Update one generic ClickUp task after current confirmation.",
+      "flags": [
+        {
+          "name": "--close",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "description": "Set the list's closed-type status instead of --status.",
+            "type": "boolean"
+          },
+          "description": "Set the list's closed-type status instead of --status."
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--due-date",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--priority",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "urgent",
+            "high",
+            "normal",
+            "low"
+          ],
+          "schema": {
+            "default": null,
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "name": "--status",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--task-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "clickupctl tasks update --task-id TASK_ID --status 'DONE' --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "default": null,
+            "type": "string"
+          },
+          "url": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "workspaces",
+        "list"
+      ],
+      "operation": "workspaces.list",
+      "description": "List the ClickUp workspaces the configured token can see.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "clickupctl workspaces list --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workspaces": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaces",
+          "total"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    }
+  ]
+}

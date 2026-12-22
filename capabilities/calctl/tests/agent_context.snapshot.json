@@ -1,0 +1,1910 @@
+{
+  "schema_version": 4,
+  "contract_version": "zcap-cli.v1",
+  "detail": "full",
+  "capability": "calctl",
+  "envelope_contract": "zcap.v3",
+  "supported_delivery_schemes": [
+    "stdout",
+    "file:<path>"
+  ],
+  "available_configurations": [
+    "default"
+  ],
+  "conformance": {
+    "tier": "agent-native",
+    "json_only": true,
+    "mutation_bypass": "confirmation-id",
+    "piping": "deliver-file"
+  },
+  "knowledge": "skill://calctl",
+  "setup": {
+    "command": "calctl setup",
+    "human_only": true,
+    "agent_instruction": "never run setup; ask the human operator to run it in a terminal"
+  },
+  "exit_codes": {
+    "ok": 0,
+    "invalid_input": 2,
+    "not_found": 3,
+    "confirmation_required": 4,
+    "vendor_unavailable": 7,
+    "vendor_error": 9,
+    "internal_error": 10
+  },
+  "mutation_lifecycle": {
+    "read": "no state change",
+    "mutation": "executes immediately; --dry-run previews without executing",
+    "confirmed_mutation": "two calls: a call without --confirmation-id returns exit 4 (confirmation_required) with the current preview and confirmation_id; --dry-run returns the same artifact as a successful preview. Repeat the identical command with --confirmation-id <id> to execute. Changed arguments, preview, or prepared fingerprint invalidate the id."
+  },
+  "query": {
+    "flags": [
+      "--command",
+      "--full"
+    ],
+    "hint": "calctl agent-context --command <path> --json; calctl agent-context --full --json"
+  },
+  "commands": [
+    {
+      "path": [
+        "accounts",
+        "authorize-exchange"
+      ],
+      "operation": "accounts.authorize-exchange",
+      "description": "Finish protected local Google Tasks authorization.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Local account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Local account name."
+        }
+      ],
+      "examples": [
+        "calctl accounts authorize-exchange --name NAME --dry-run --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "accounts",
+        "authorize-url"
+      ],
+      "operation": "accounts.authorize-url",
+      "description": "Begin protected local Google Tasks authorization.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Local account name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Local account name."
+        },
+        {
+          "name": "--oauth-client-file",
+          "type": "path",
+          "required": true,
+          "default": null,
+          "schema": {
+            "description": "Private Google Desktop OAuth client file.",
+            "format": "path",
+            "type": "string"
+          },
+          "description": "Private Google Desktop OAuth client file."
+        },
+        {
+          "name": "--scope",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "input_name": "scopes",
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "calctl accounts authorize-url --name NAME --oauth-client-file OAUTH_CLIENT_FILE --dry-run --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "mutation",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "accounts",
+        "list"
+      ],
+      "operation": "accounts.list",
+      "description": "List verified Google Tasks accounts.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "calctl accounts list --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "agent-context"
+      ],
+      "operation": "agent-context",
+      "description": "Return versioned machine-readable command context.",
+      "flags": [
+        {
+          "name": "--command",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--full",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "calctl agent-context --json"
+      ],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "availability",
+        "get"
+      ],
+      "operation": "calendar.freebusy",
+      "description": "Get calendar availability.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "input_name": "calendar_ids",
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--time-max",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--time-min",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "calctl availability get --account ACCOUNT --time-min TIME_MIN --time-max TIME_MAX --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendars": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "busy": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "end": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "start": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "calendar_id": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "calendar_id",
+                "busy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account",
+          "total",
+          "calendars"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "calendars",
+        "list"
+      ],
+      "operation": "calendar.calendars.list",
+      "description": "List verified calendars.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 100,
+          "schema": {
+            "default": 100,
+            "maximum": 2500,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "examples": [
+        "calctl calendars list --account ACCOUNT --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendars": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "access_role": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "primary": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "summary": {
+                  "default": null,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "total",
+          "calendars"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "get"
+      ],
+      "operation": "config.get",
+      "description": "Get an allowlisted configuration summary.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "config",
+        "list"
+      ],
+      "operation": "config.list",
+      "description": "List capability configuration names.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "doctor"
+      ],
+      "operation": "doctor",
+      "description": "Check local dependency readiness.",
+      "flags": [
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [],
+      "returns": null,
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "events",
+        "agenda"
+      ],
+      "operation": "calendar.events.agenda",
+      "description": "Show a bounded scheduling agenda.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--hours",
+          "type": "integer",
+          "required": false,
+          "default": 24,
+          "schema": {
+            "default": 24,
+            "maximum": 8784,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "calctl events agenda --account ACCOUNT --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendar_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "account": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "attendee_count": {
+                  "default": 0,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "calendar_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "description": {
+                  "default": null,
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "end": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "location": {
+                  "default": null,
+                  "type": "string"
+                },
+                "reminders": {
+                  "additionalProperties": false,
+                  "default": null,
+                  "properties": {
+                    "overrides": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "method": {
+                            "enum": [
+                              "popup",
+                              "email"
+                            ],
+                            "type": "string"
+                          },
+                          "minutes": {
+                            "maximum": 40320,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "minutes"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
+                    },
+                    "use_default": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "use_default"
+                  ],
+                  "type": "object"
+                },
+                "start": {
+                  "default": null,
+                  "type": "string"
+                },
+                "status": {
+                  "default": null,
+                  "type": "string"
+                },
+                "summary": {
+                  "default": null,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account",
+                "calendar_id",
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "calendar_id",
+          "total",
+          "events"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "events",
+        "create"
+      ],
+      "operation": "calendar.events.create",
+      "description": "Create one calendar event after current confirmation.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--end",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--location",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--reminder",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "input_name": "reminders",
+          "repeatable": true,
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "enum": [
+                  "popup",
+                  "email"
+                ],
+                "type": "string"
+              },
+              "minutes": {
+                "maximum": 40320,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "method",
+              "minutes"
+            ],
+            "type": "object"
+          },
+          "description": "Event reminder as METHOD:MINUTES; METHOD is popup or email. Repeat for multiple reminders."
+        },
+        {
+          "name": "--reminder-mode",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "default",
+            "none"
+          ],
+          "schema": {
+            "default": null,
+            "description": "Use calendar defaults or disable all event reminders; cannot be combined with --reminder.",
+            "enum": [
+              "default",
+              "none"
+            ],
+            "type": "string"
+          },
+          "description": "Use calendar defaults or disable all event reminders; cannot be combined with --reminder."
+        },
+        {
+          "name": "--request-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--start",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--summary",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "calctl events create --account ACCOUNT --request-id REQUEST_ID --summary SUMMARY --start START --end END --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendar_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "event": {
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "attendee_count": {
+                "default": 0,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "calendar_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "description": {
+                "default": null,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "end": {
+                "default": null,
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "location": {
+                "default": null,
+                "type": "string"
+              },
+              "reminders": {
+                "additionalProperties": false,
+                "default": null,
+                "properties": {
+                  "overrides": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "method": {
+                          "enum": [
+                            "popup",
+                            "email"
+                          ],
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "maximum": 40320,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "method",
+                        "minutes"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
+                  },
+                  "use_default": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "use_default"
+                ],
+                "type": "object"
+              },
+              "start": {
+                "default": null,
+                "type": "string"
+              },
+              "status": {
+                "default": null,
+                "type": "string"
+              },
+              "summary": {
+                "default": null,
+                "type": "string"
+              }
+            },
+            "required": [
+              "account",
+              "calendar_id",
+              "id"
+            ],
+            "type": "object"
+          },
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "calendar_id",
+          "event"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "events",
+        "delete"
+      ],
+      "operation": "calendar.events.delete",
+      "description": "Delete one calendar event after current confirmation.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--event-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "calctl events delete --account ACCOUNT --event-id EVENT_ID --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendar_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "deleted": {
+            "default": true,
+            "type": "boolean"
+          },
+          "event_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "calendar_id",
+          "event_id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "events",
+        "list"
+      ],
+      "operation": "calendar.events.list",
+      "description": "List calendar events.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--limit",
+          "type": "integer",
+          "required": false,
+          "default": 50,
+          "input_name": "max_results",
+          "schema": {
+            "default": 50,
+            "maximum": 2500,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        {
+          "name": "--query",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--time-max",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--time-min",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "calctl events list --account ACCOUNT --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendar_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "continuation_hint": {
+            "default": null,
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "account": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "attendee_count": {
+                  "default": 0,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "calendar_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "description": {
+                  "default": null,
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "end": {
+                  "default": null,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "location": {
+                  "default": null,
+                  "type": "string"
+                },
+                "reminders": {
+                  "additionalProperties": false,
+                  "default": null,
+                  "properties": {
+                    "overrides": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "method": {
+                            "enum": [
+                              "popup",
+                              "email"
+                            ],
+                            "type": "string"
+                          },
+                          "minutes": {
+                            "maximum": 40320,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "minutes"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
+                    },
+                    "use_default": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "use_default"
+                  ],
+                  "type": "object"
+                },
+                "start": {
+                  "default": null,
+                  "type": "string"
+                },
+                "status": {
+                  "default": null,
+                  "type": "string"
+                },
+                "summary": {
+                  "default": null,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account",
+                "calendar_id",
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "default": null,
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "calendar_id",
+          "total",
+          "events"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": true,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
+      }
+    },
+    {
+      "path": [
+        "events",
+        "update"
+      ],
+      "operation": "calendar.events.update",
+      "description": "Update one calendar event after current confirmation.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--confirmation-id",
+          "type": "string",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--dry-run",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "--end",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--event-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        },
+        {
+          "name": "--location",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--reminder",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "input_name": "reminders",
+          "repeatable": true,
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "enum": [
+                  "popup",
+                  "email"
+                ],
+                "type": "string"
+              },
+              "minutes": {
+                "maximum": 40320,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "method",
+              "minutes"
+            ],
+            "type": "object"
+          },
+          "description": "Event reminder as METHOD:MINUTES; METHOD is popup or email. Repeat for multiple reminders."
+        },
+        {
+          "name": "--reminder-mode",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "enum": [
+            "default",
+            "none"
+          ],
+          "schema": {
+            "default": null,
+            "description": "Use calendar defaults or disable all event reminders; cannot be combined with --reminder.",
+            "enum": [
+              "default",
+              "none"
+            ],
+            "type": "string"
+          },
+          "description": "Use calendar defaults or disable all event reminders; cannot be combined with --reminder."
+        },
+        {
+          "name": "--start",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        {
+          "name": "--summary",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "calctl events update --account ACCOUNT --event-id EVENT_ID --dry-run --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "calendar_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "event": {
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "attendee_count": {
+                "default": 0,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "calendar_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "description": {
+                "default": null,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "end": {
+                "default": null,
+                "type": "string"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "location": {
+                "default": null,
+                "type": "string"
+              },
+              "reminders": {
+                "additionalProperties": false,
+                "default": null,
+                "properties": {
+                  "overrides": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "method": {
+                          "enum": [
+                            "popup",
+                            "email"
+                          ],
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "maximum": 40320,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "method",
+                        "minutes"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
+                  },
+                  "use_default": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "use_default"
+                ],
+                "type": "object"
+              },
+              "start": {
+                "default": null,
+                "type": "string"
+              },
+              "status": {
+                "default": null,
+                "type": "string"
+              },
+              "summary": {
+                "default": null,
+                "type": "string"
+              }
+            },
+            "required": [
+              "account",
+              "calendar_id",
+              "id"
+            ],
+            "type": "object"
+          },
+          "existing": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "calendar_id",
+          "event"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": true,
+        "mode": "confirmed_mutation",
+        "requires_confirmation": true
+      }
+    }
+  ]
+}

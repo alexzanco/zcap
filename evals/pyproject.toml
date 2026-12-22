@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zcap_evals"]
+
+[project]
+name = "zcap-evals"
+version = "0.1.0"
+description = "Outcome evaluations for agent use of zcap capability CLIs"
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = [
+    "google-genai",
+    "pydantic",
+    "zcap-python>=0.6,<1",
+]
+
+[project.scripts]
+demoevalctl = "zcap_evals.fixture.capability:main"
+
+[tool.uv.sources]
+zcap-python = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

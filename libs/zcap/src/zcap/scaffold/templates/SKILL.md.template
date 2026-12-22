@@ -1,0 +1,10 @@
+---
+name: ${name}
+description: Decide when and how to use the ${name} capability CLI.
+---
+
+# ${name}
+
+This skill owns judgment: when to act, what to collect, and when to stop.
+The `${name}` capability CLI owns mechanics and policy. Never call a vendor tool
+directly. Replace this stub with domain-specific guidance before installation.
