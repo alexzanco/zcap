@@ -3,6 +3,8 @@ name: Release
 # Push a tag to publish one distribution to PyPI:
 #   zcap-vX.Y.Z      -> zcap-python
 #   <tool>-vX.Y.Z    -> zcap-<tool>   (calctl, clickupctl, mailctl, taskctl, wactl)
+# zcap-python publishes from the GitHub environment `pypi`, each tool from
+# `pypi-<tool>`; each PyPI Trusted Publisher names that environment.
 # The tag version must equal the version in that package's pyproject.toml.
 # PyPI trusts this workflow through a Trusted Publisher; no token is stored.
 
@@ -24,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       package: ${{ steps.which.outputs.package }}
+      environment: ${{ steps.which.outputs.environment }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -41,16 +44,19 @@ jobs:
           set -euo pipefail
           name="${TAG%-v*}"
           version="${TAG##*-v}"
+          # PyPI refuses two pending publishers with identical claims, so each tool
+          # publishes from its own environment.
           if [ "$name" = zcap ]; then
-            package=zcap-python; dir=libs/zcap
+            package=zcap-python; dir=libs/zcap; environment=pypi
           else
-            package="zcap-$name"; dir="capabilities/$name"
+            package="zcap-$name"; dir="capabilities/$name"; environment="pypi-$name"
           fi
           declared=$(python3 -c "import tomllib,sys; print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "$dir/pyproject.toml")
           if [ "$declared" != "$version" ]; then
             echo "::error::tag $TAG says $version, $dir/pyproject.toml says $declared"; exit 1
           fi
           echo "package=$package" >> "$GITHUB_OUTPUT"
+          echo "environment=$environment" >> "$GITHUB_OUTPUT"
 
       - name: Test
         run: |
@@ -72,7 +78,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment:
-      name: pypi
+      name: ${{ needs.build.outputs.environment }}
       url: https://pypi.org/project/${{ needs.build.outputs.package }}/
     permissions:
       id-token: write
