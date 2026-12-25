@@ -95,6 +95,12 @@ The names to start with.
 - `check_binary`: checks for a program on `PATH`.
 - `check_importable`: checks for a Python module.
 
+A doctor check returns a `DoctorCheck`. A check with one required parameter
+receives the `CapabilityConfiguration` selected by `doctor --config`; a check
+without one is called with no arguments. A check must change nothing and must not
+put a secret in `detail`. If the configuration is missing or invalid, `doctor`
+reports a failed `configuration` check and does not run the checks that need it.
+
 ### `zcap.envelope`
 
 - `CONTRACT`: the envelope version, `zcap.v3`.

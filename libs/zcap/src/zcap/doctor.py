@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from zcap import envelope
-from zcap.runtime import InvocationResult, finalized_result
+from zcap.errors import ZcapError
+from zcap.runtime import CapabilityConfiguration, InvocationResult, finalized_result
 
 
 @dataclass(frozen=True)
@@ -36,12 +38,52 @@ def check_importable(module: str) -> DoctorCheck:
     return DoctorCheck(module, spec is not None, detail)
 
 
+def _wants_configuration(check: Callable[..., object]) -> bool:
+    """A check asks for the configuration with one required positional parameter."""
+    try:
+        parameters = inspect.signature(check).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    required = [
+        item
+        for item in parameters
+        if item.default is item.empty
+        and item.kind in (item.POSITIONAL_ONLY, item.POSITIONAL_OR_KEYWORD)
+    ]
+    return len(required) == 1
+
+
 def run_doctor(
     capability: str,
-    checks: Sequence[Callable[[], DoctorCheck]],
+    checks: Sequence[Callable[..., DoctorCheck]],
+    *,
+    configuration: Callable[[], CapabilityConfiguration] | None = None,
 ) -> InvocationResult:
-    """Run and aggregate a capability's declared health checks."""
-    results = [check() for check in checks]
+    """Run and aggregate a capability's declared health checks.
+
+    With ``configuration``, the selected configuration is loaded first. A check
+    with one required parameter receives it. If it cannot be loaded, that is a
+    failed ``configuration`` check and the checks that need it do not run.
+    """
+    loaded: CapabilityConfiguration | None = None
+    failure: DoctorCheck | None = None
+    if configuration is not None:
+        try:
+            loaded = configuration()
+        except ZcapError as error:
+            failure = DoctorCheck("configuration", False, str(error))
+        except Exception as error:
+            failure = DoctorCheck(
+                "configuration", False, f"could not load: {type(error).__name__}"
+            )
+    results = []
+    for check in checks:
+        if configuration is None or not _wants_configuration(check):
+            results.append(check())
+        elif loaded is not None:
+            results.append(check(loaded))
+    if failure is not None:
+        results.append(failure)
     all_ok = all(check.ok for check in results)
     payload = envelope.ok(
         "doctor",

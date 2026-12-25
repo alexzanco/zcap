@@ -110,6 +110,13 @@ after a mutation may have completed, the envelope remains process success with
 `status: "partial"`, its invocation ID, content-free result data, and a warning
 that the mutation must not be retried automatically.
 
+## Doctor
+
+`<tool> doctor [--config NAME]` changes nothing. It exits 7 when a check fails or
+when the selected configuration is required and missing, or invalid; the latter
+is reported as the check `configuration`. A capability's own checks may use the
+configuration to test a login with a read-only call.
+
 ## Introspection, configuration, and delivery
 
 The three layers are human `--help`, generated progressive

@@ -14,12 +14,18 @@ distribution names (`zcap`, `mailctl`, ...).
 The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so the
 tools and the library no longer have to be updated together.
 
+### Added
+- zcap-python: A doctor check with one required parameter receives the selected
+  configuration, so it can test a login.
+
 ### Fixed
 - zcap-python: `write_config` stores the real value of a `SecretStr` or `SecretBytes`,
   also inside models, lists and dicts, not `**********`. A file that already holds
   the mask is refused with a request to run setup again. The default setup accepts
   required secret fields through a hidden prompt.
 - zcap-python: An error about a broken configuration file no longer quotes its content.
+- zcap-python: `doctor` no longer reports a tool as healthy when its configuration is
+  missing but required, or invalid.
 
 ## zcap-python 1.0.0rc1 — 2026-12-25
 

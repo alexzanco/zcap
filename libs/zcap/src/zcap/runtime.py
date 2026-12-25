@@ -122,6 +122,10 @@ class CapabilityRuntime:
             raise TypeError("configuration loader returned an unexpected schema")
         return CapabilityConfiguration(request.config_name, loaded)
 
+    def configuration(self, name: str) -> CapabilityConfiguration[ConfigT]:
+        """Return the configuration an operation would use, without onboarding."""
+        return self._configuration(OperationRequest("doctor", config_name=name))
+
     def invoke(self, request: OperationRequest) -> InvocationResult:
         """Run the complete in-process lifecycle and return before emitting."""
         try:

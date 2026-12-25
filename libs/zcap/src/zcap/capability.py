@@ -56,7 +56,7 @@ class Capability(CapabilityDeclaration):
         *,
         config: type[BaseModel],
         description: str | None = None,
-        doctor_checks: Sequence[Callable[[], object]] = (),
+        doctor_checks: Sequence[Callable[..., object]] = (),
         config_summary: Callable[[BaseModel], dict[str, object]] | None = None,
         onboarding_config: Callable[[], BaseModel] | None = None,
         exit_codes: Mapping[str, int] | None = None,
@@ -159,6 +159,7 @@ class Capability(CapabilityDeclaration):
                     doctor_checks=self._doctor_checks,
                     config_projector=self._config_summary,
                     exit_codes=self._outcome_exit_codes,
+                    config_name=normalized.config_name,
                 )
                 if isinstance(builtin, InvocationResult):
                     return builtin
