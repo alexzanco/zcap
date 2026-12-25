@@ -105,7 +105,13 @@ class MoveTaskArgs(AccountArgs):
     parent_task_id: NonEmptyString | None = None
     previous_task_id: NonEmptyString | None = None
     first: bool = False
-    top_level: bool = False
+    top_level: bool = Field(
+        default=False,
+        description=(
+            "Move a subtask to the top level. Without it and without "
+            "--parent-task-id a move within one list keeps the current parent."
+        ),
+    )
 
     @model_validator(mode="after")
     def movement_is_explicit_and_unambiguous(self) -> MoveTaskArgs:

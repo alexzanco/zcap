@@ -6,7 +6,7 @@ from contextlib import closing
 
 import pytest
 from zcap.audit import audit_db_path
-from zcap.errors import ConfigError, ZcapError
+from zcap.errors import ConfigError, VendorError, ZcapError
 from zcap.runtime import CapabilityConfiguration
 from zcap.vendors import google_onboarding
 from zcap.vendors.gws import GwsCredentials
@@ -60,6 +60,12 @@ def gws_calls(monkeypatch) -> list[list[str]]:
                     "useDefault": False,
                     "overrides": [{"method": "popup", "minutes": 10}],
                 },
+            }
+        if args[:3] == ["calendar", "freebusy", "query"]:
+            body = json.loads(args[args.index("--json") + 1])
+            return {
+                "kind": "calendar#freeBusy",
+                "calendars": {item["id"]: {"busy": []} for item in body["items"]},
             }
         return {"id": "event-1", "summary": "Study group"}
 
@@ -1082,3 +1088,185 @@ def test_update_preview_warns_about_a_shorter_description(monkeypatch) -> None:
         "calendar.events.update", {"event_id": "single", "description": "d" * 1501}
     )
     assert "WARNING" not in longer["error"]["preview"]
+
+
+def _run(operation: str, raw_args: dict, *, confirm: bool = False) -> dict:
+    registry = operations.build_registry(CapabilityConfiguration("default", config()))
+    response = registry.invoke(
+        operation,
+        raw_args=raw_args,
+        config_name="default",
+        dry_run=False,
+        confirmation_id=None,
+    )
+    if not confirm:
+        return response
+    return registry.invoke(
+        operation,
+        raw_args=raw_args,
+        config_name="default",
+        dry_run=False,
+        confirmation_id=response["error"]["confirmation_id"],
+    )
+
+
+@pytest.mark.parametrize("kept_fields", [True, False])
+def test_create_matching_a_cancelled_event_is_a_conflict(
+    monkeypatch, kept_fields
+) -> None:
+    """REV2-R5-007: a deleted event keeps its id; only `id` is guaranteed."""
+    stored = {"id": "event-1", "status": "cancelled"}
+    if kept_fields:
+        stored |= {
+            "summary": "Study group",
+            "start": {"dateTime": "2026-07-23T18:00:00+02:00"},
+            "end": {"dateTime": "2026-07-23T19:00:00+02:00"},
+        }
+
+    def conflict_then_get(args, *, config_dir, timeout=30):
+        if args[:3] == ["calendar", "events", "insert"]:
+            raise VendorError("gws exited 1: HTTP 409 already exists")
+        return stored
+
+    monkeypatch.setattr(events.gws, "run_gws", conflict_then_get)
+
+    with pytest.raises(ConfigError, match="deleted") as caught:
+        _run(
+            "calendar.events.create",
+            {
+                "account": "personal",
+                "request_id": "GONE-ONE",
+                "summary": "Study group",
+                "start": "2026-07-23T18:00:00+02:00",
+                "end": "2026-07-23T19:00:00+02:00",
+            },
+            confirm=True,
+        )
+    assert caught.value.code == "idempotency_conflict"
+
+
+FREEBUSY_ARGS = {
+    "account": "personal",
+    "time_min": "2026-07-23T00:00:00+02:00",
+    "time_max": "2026-07-24T00:00:00+02:00",
+    "calendar_ids": ["primary", "typo@example.test"],
+}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        # The documented per-calendar failure.
+        {
+            "calendars": {
+                "primary": {"busy": []},
+                "typo@example.test": {
+                    "errors": [{"domain": "global", "reason": "notFound"}],
+                    "busy": [],
+                },
+            }
+        },
+        # No entry at all.
+        {"calendars": {"primary": {"busy": []}}},
+        # A group that could not be computed.
+        {
+            "calendars": {"primary": {"busy": []}},
+            "groups": {
+                "typo@example.test": {
+                    "errors": [{"domain": "global", "reason": "notFound"}]
+                }
+            },
+        },
+    ],
+)
+def test_availability_never_reports_an_unreadable_calendar_as_free(
+    monkeypatch, response
+) -> None:
+    """REV2-R5-008."""
+    monkeypatch.setattr(
+        events.gws,
+        "run_gws",
+        lambda args, **_: {"kind": "calendar#freeBusy", **response},
+    )
+
+    with pytest.raises(VendorError, match="typo@example.test"):
+        _run("calendar.freebusy", FREEBUSY_ARGS)
+
+
+def _stored_event(monkeypatch, **fields) -> None:
+    monkeypatch.setattr(
+        events.gws,
+        "run_gws",
+        lambda args, **_: {"id": "event-1", "etag": '"1"', **fields},
+    )
+
+
+def test_update_preview_shows_account_calendar_and_old_and_new_values(
+    monkeypatch,
+) -> None:
+    """REV2-R5-009."""
+    _stored_event(
+        monkeypatch,
+        summary="Dentist",
+        location="Old street 1",
+        description="Bring the card",
+        start={"dateTime": "2026-07-23T18:00:00+02:00"},
+        end={"dateTime": "2026-07-23T19:00:00+02:00"},
+    )
+
+    preview = _run(
+        "calendar.events.update",
+        {
+            "account": "personal",
+            "event_id": "event-1",
+            "summary": "Dinner",
+            "location": "New street 2",
+            "description": "Bring wine, not the card",
+            "start": "2026-07-24T20:00:00+02:00",
+            "end": "2026-07-24T21:00:00+02:00",
+        },
+    )["error"]["preview"]
+
+    assert "account 'personal'" in preview
+    assert "calendar 'primary'" in preview
+    for change in (
+        "title: 'Dentist' -> 'Dinner'",
+        "start: '2026-07-23T18:00:00+02:00' -> '2026-07-24T20:00:00+02:00'",
+        "end: '2026-07-23T19:00:00+02:00' -> '2026-07-24T21:00:00+02:00'",
+        "place: 'Old street 1' -> 'New street 2'",
+        "description: 'Bring the card' -> 'Bring wine, not the card'",
+    ):
+        assert change in preview
+
+
+def test_delete_preview_names_account_and_calendar(monkeypatch) -> None:
+    _stored_event(monkeypatch, summary="Dentist")
+
+    preview = _run(
+        "calendar.events.delete", {"account": "personal", "event_id": "event-1"}
+    )["error"]["preview"]
+
+    assert "account 'personal'" in preview
+    assert "calendar 'primary'" in preview
+
+
+def test_update_preview_marks_cut_values_and_shows_where_they_differ(
+    monkeypatch,
+) -> None:
+    stored = "x" * 2000
+    _stored_event(monkeypatch, summary="S" * 2000, description=stored)
+
+    preview = _run(
+        "calendar.events.update",
+        {
+            "account": "personal",
+            "event_id": "event-1",
+            "description": stored + " APPENDED",
+        },
+    )["error"]["preview"]
+
+    assert "APPENDED" in preview
+    assert "[cut: " in preview
+    assert "x" * 400 not in preview
+    assert "S" * 400 not in preview
+    assert "(empty)" not in preview

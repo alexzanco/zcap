@@ -315,3 +315,193 @@ def test_cut_notes_are_marked_readable_in_full_and_guarded_on_update(
     assert "1000 vs 3000 characters" in shorter["warning"]
     longer = invoke("tasks.update", notes=full + "x")["error"]["preview"]
     assert "warning" not in longer
+
+
+def _account_config() -> TaskctlConfig:
+    return TaskctlConfig.model_validate(
+        {
+            "accounts": {
+                "personal": {
+                    "credentials": {
+                        "client_id": "client",
+                        "client_secret": "secret",
+                        "refresh_token": "refresh",
+                        "email": "personal@example.test",
+                    }
+                }
+            }
+        }
+    )
+
+
+class FakeTasks:
+    """tasks.list and tasks.move as Google documents them."""
+
+    def __init__(self, *items: dict) -> None:
+        self.items = {item["id"]: {"status": "needsAction", **item} for item in items}
+
+    def __call__(self, args, *, config_dir, timeout=30):
+        params = json.loads(args[args.index("--params") + 1])
+        verb = args[2]
+        if verb == "list":
+            # Tasks completed in Google's apps are hidden: showCompleted alone
+            # does not return them.
+            return {
+                "items": [
+                    item
+                    for item in self.items.values()
+                    if (
+                        params.get("showCompleted", True)
+                        or item["status"] != "completed"
+                    )
+                    and (params.get("showHidden", False) or not item.get("hidden"))
+                ]
+            }
+        task = self.items[params["task"]]
+        if verb == "move":
+            # An omitted parent means top level; an omitted previous, first.
+            task.pop("parent", None)
+            if "parent" in params:
+                task["parent"] = params["parent"]
+        return dict(task)
+
+
+def _preview_of(operation: str, raw_args: dict) -> dict:
+    return registry(_account_config()).invoke(
+        operation,
+        raw_args=raw_args,
+        config_name="default",
+        dry_run=False,
+        confirmation_id=None,
+    )["error"]["preview"]
+
+
+def _confirmed(operation: str, raw_args: dict) -> dict:
+    operations = registry(_account_config())
+    preview = operations.invoke(
+        operation,
+        raw_args=raw_args,
+        config_name="default",
+        dry_run=False,
+        confirmation_id=None,
+    )
+    return operations.invoke(
+        operation,
+        raw_args=raw_args,
+        config_name="default",
+        dry_run=False,
+        confirmation_id=preview["error"]["confirmation_id"],
+    )["result"]
+
+
+def test_update_preview_shows_old_and_new_values(monkeypatch) -> None:
+    """REV2-R5-011."""
+    monkeypatch.setattr(
+        tasks.gws,
+        "run_gws",
+        FakeTasks(
+            {
+                "id": "t1",
+                "title": "Old title",
+                "notes": "Old notes",
+                "due": "2026-07-23T00:00:00.000Z",
+            }
+        ),
+    )
+
+    preview = _preview_of(
+        "tasks.update",
+        {
+            "account": "personal",
+            "task_id": "t1",
+            "title": "New title",
+            "notes": "New notes, longer",
+            "due": "2026-08-01",
+            "status": "completed",
+        },
+    )
+
+    assert preview["account"] == "personal"
+    assert preview["tasklist_id"] == "@default"
+    assert preview["changes"] == {
+        "due": {"old": "2026-07-23", "new": "2026-08-01"},
+        "notes": {"old": "Old notes", "new": "New notes, longer"},
+        "status": {"old": "needsAction", "new": "completed"},
+        "title": {"old": "Old title", "new": "New title"},
+    }
+
+
+def test_update_preview_marks_cut_values_and_shows_where_they_differ(
+    monkeypatch,
+) -> None:
+    stored = "x" * 2000
+    monkeypatch.setattr(
+        tasks.gws,
+        "run_gws",
+        FakeTasks({"id": "t1", "title": "T" * 1000, "notes": stored}),
+    )
+
+    preview = _preview_of(
+        "tasks.update",
+        {"account": "personal", "task_id": "t1", "notes": stored + " APPENDED"},
+    )
+
+    change = preview["changes"]["notes"]
+    assert "APPENDED" in change["new"]
+    assert change["old"].startswith("[cut: ")
+    assert len(change["new"]) < 400
+    assert preview["current"]["title"].endswith("[cut: 700 more characters]")
+
+
+def test_show_completed_lists_tasks_completed_in_googles_apps(monkeypatch) -> None:
+    """REV2-R5-013."""
+    monkeypatch.setattr(
+        tasks.gws,
+        "run_gws",
+        FakeTasks(
+            {"id": "t1", "title": "Done", "status": "completed", "hidden": True}
+        ),
+    )
+
+    def listed(**extra):
+        return registry(_account_config()).invoke(
+            "tasks.list",
+            raw_args={"account": "personal", **extra},
+            config_name="default",
+            dry_run=False,
+            confirmation_id=None,
+        )["result"]["total"]
+
+    assert listed() == 0
+    assert listed(show_completed=True) == 1
+
+
+@pytest.mark.parametrize(
+    ("movement", "parent"),
+    [
+        ({"first": True}, "p1"),
+        ({"previous_task_id": "sibling"}, "p1"),
+        ({"destination_tasklist_id": "@default", "first": True}, "p1"),
+        ({"top_level": True}, None),
+        ({"parent_task_id": "p2"}, "p2"),
+        # A parent cannot follow a task into another list.
+        ({"destination_tasklist_id": "other-list"}, None),
+    ],
+)
+def test_move_keeps_the_parent_unless_told_otherwise(
+    monkeypatch, movement, parent
+) -> None:
+    """REV2-R5-014."""
+    monkeypatch.setattr(
+        tasks.gws,
+        "run_gws",
+        FakeTasks({"id": "t1", "title": "Sub", "parent": "p1"}),
+    )
+    raw_args = {"account": "personal", "task_id": "t1", **movement}
+
+    preview = _preview_of("tasks.move", raw_args)
+    result = _confirmed("tasks.move", raw_args)
+
+    assert result["task"]["parent"] == parent
+    assert preview["changes"]["parent"] == {"old": "p1", "new": parent}
+    assert preview["movement"]["top_level"] is (parent is None)
