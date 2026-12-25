@@ -726,3 +726,17 @@ def test_mailto_preview_shows_recipient_subject_and_body(boundary_fakes) -> None
     assert "leave@lists.example.test" in preview
     assert '"token-123"' in preview
     assert '"remove me"' in preview
+
+
+def test_one_click_preview_names_the_host(boundary_fakes) -> None:
+    result = operations.build_registry(
+        CapabilityConfiguration("default", config())
+    ).invoke(
+        "mail.unsubscribe",
+        raw_args={"account": "personal", "message_id": "bulk"},
+        config_name="default",
+        dry_run=True,
+        confirmation_id=None,
+    )
+
+    assert "POST to host example.test" in result["result"]["planned"]

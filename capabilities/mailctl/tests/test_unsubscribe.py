@@ -8,7 +8,7 @@ from email.policy import default
 
 import pytest
 
-from mailctl import unsubscribe
+from mailctl import public_https, unsubscribe
 
 
 def message(*headers: tuple[str, str]) -> dict:
@@ -42,11 +42,7 @@ def test_one_click_posts_rfc_8058_body(monkeypatch) -> None:
             seen.append((request, timeout))
             return OpenResponse()
 
-    monkeypatch.setattr(
-        unsubscribe.urllib.request,
-        "build_opener",
-        lambda _handler: Opener(),
-    )
+    monkeypatch.setattr(unsubscribe, "build_opener", Opener)
 
     unsubscribe.one_click("https://example.test/unsubscribe", 7)
 
@@ -56,41 +52,29 @@ def test_one_click_posts_rfc_8058_body(monkeypatch) -> None:
     assert timeout == 7
 
 
-def test_one_click_rejects_http_redirect(monkeypatch) -> None:
-    class RedirectingOpener:
-        def __init__(self, handler) -> None:
-            self.handler = handler
-
-        def open(self, request, timeout):
-            self.handler.redirect_request(
-                request,
-                None,
-                302,
-                "Found",
-                {},
-                "http://unsafe.test/unsubscribe",
-            )
-            raise AssertionError("redirect should have been refused")
-
-    monkeypatch.setattr(
-        unsubscribe.urllib.request,
-        "build_opener",
-        lambda handler: RedirectingOpener(handler),
-    )
+def test_one_click_rejects_http_redirect() -> None:
+    handler = public_https.HttpsOnlyRedirectHandler()
 
     with pytest.raises(urllib.error.HTTPError, match="non-HTTPS"):
-        unsubscribe.one_click("https://example.test/unsubscribe", 7)
+        handler.redirect_request(
+            urllib.request.Request("https://example.test/unsubscribe"),
+            None,
+            302,
+            "Found",
+            {},
+            "http://unsafe.test/unsubscribe",
+        )
 
 
 def test_one_click_rejects_embedded_credentials_before_request(monkeypatch) -> None:
     called = False
 
-    def build_opener(_handler):
+    def build_opener():
         nonlocal called
         called = True
         raise AssertionError("request must not be built")
 
-    monkeypatch.setattr(unsubscribe.urllib.request, "build_opener", build_opener)
+    monkeypatch.setattr(unsubscribe, "build_opener", build_opener)
 
     with pytest.raises(ValueError, match="credentials"):
         unsubscribe.one_click("https://user:pass@example.test/unsubscribe", 7)

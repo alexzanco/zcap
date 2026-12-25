@@ -1,8 +1,8 @@
 """Safe unsubscribe using trusted List-Unsubscribe headers only.
 
-Message bodies are never inspected. One-click requests require HTTPS, including
-across redirects, and callers must never use this module for suspected spam
-because contacting the endpoint confirms that the mailbox is live.
+Message bodies are never inspected. One-click requests require HTTPS to a public
+host, including across redirects, and callers must never use this module for
+suspected spam because contacting the endpoint confirms that the mailbox is live.
 """
 
 from __future__ import annotations
@@ -11,13 +11,12 @@ import base64
 import json
 import re
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from email.message import EmailMessage
 
-from zcap.errors import ConfigError
+from mailctl.public_https import UnsubscribeRefused, build_opener, parse_https_url
 
 MAX_ADDRESS_LENGTH = 254
 MAX_SUBJECT_LENGTH = 200
@@ -26,10 +25,6 @@ MAX_BODY_LENGTH = 1000
 _ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 _ADDRESS = re.compile(rf"{_ATOM}(?:\.{_ATOM})*@(?:{_LABEL}\.)+{_LABEL}")
-
-
-class UnsubscribeRefused(ConfigError, ValueError):
-    """A header-supplied unsubscribe target that must not be acted on."""
 
 
 @dataclass(frozen=True)
@@ -102,21 +97,6 @@ class BatchUnsubscriber:
         )
 
 
-class HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Refuse unsubscribe redirects that leave HTTPS."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if urllib.parse.urlsplit(newurl).scheme.lower() != "https":
-            raise urllib.error.HTTPError(
-                newurl,
-                code,
-                "refusing non-HTTPS unsubscribe redirect",
-                headers,
-                fp,
-            )
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
 def header_map(message: dict) -> dict[str, str]:
     """Return case-normalized metadata headers."""
     return {
@@ -141,11 +121,7 @@ def unsubscribe_targets(value: str) -> list[str]:
 def one_click(url: str, timeout: float) -> None:
     """Perform an RFC 8058 one-click POST without leaving HTTPS."""
     data = b"List-Unsubscribe=One-Click"
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme.lower() != "https" or not parsed.hostname:
-        raise ValueError("one-click unsubscribe URL must be HTTPS")
-    if parsed.username is not None or parsed.password is not None:
-        raise ValueError("one-click unsubscribe URL must not contain credentials")
+    parse_https_url(url)
     request = urllib.request.Request(
         url,
         data=data,
@@ -156,8 +132,7 @@ def one_click(url: str, timeout: float) -> None:
             "User-Agent": "mailctl/1.0",
         },
     )
-    opener = urllib.request.build_opener(HttpsOnlyRedirectHandler())
-    with opener.open(request, timeout=timeout):
+    with build_opener().open(request, timeout=timeout):
         pass
 
 

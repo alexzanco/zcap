@@ -53,6 +53,14 @@ Existing `0.1.0` configurations remain structurally loadable, but must be made
 private with `chmod 600`. New accounts are merged by the local setup operation;
 do not copy credential YAML through an agent conversation.
 
+## Unsubscribe limits
+
+`mail unsubscribe` and the unsubscribe step of `mail apply` act on headers the
+sender wrote, so the preview names each destination. A mailto target may name one
+recipient, a one-line subject (200 characters) and a body (1000 characters).
+One-click requests go only to publicly routable hosts and connect directly,
+ignoring `HTTPS_PROXY`: a proxy would resolve the name outside that check.
+
 ## Agent-runtime integration
 
 Install `skill/SKILL.md` using the agent runtime's documented skill mechanism and

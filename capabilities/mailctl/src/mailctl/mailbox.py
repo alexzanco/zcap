@@ -103,6 +103,10 @@ def _prepare_unsubscribe(
     preview = f"would attempt {method} unsubscribe for message {args.message_id}"
     if method == "mailto":
         preview += f": {unsubscribe.parse_mailto(target).describe()}"
+    else:
+        host, _port = unsubscribe.parse_https_url(target)
+        verb = "POST to" if method == "one-click" else "open it yourself on"
+        preview += f": {verb} host {host}"
 
     def execute(_context: ExecutionContext) -> OperationOutcome:
         timeout = args.timeout or account.unsubscribe_timeout_seconds
