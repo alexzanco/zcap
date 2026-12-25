@@ -439,7 +439,11 @@ class OperationRegistry:
         if operation.requires_confirmation and (
             dry_run
             or not isinstance(confirmation_id, str)
-            or not hmac.compare_digest(confirmation_id, current_confirmation_id or "")
+            or not hmac.compare_digest(
+                # Bytes: compare_digest raises on a str that is not ASCII.
+                confirmation_id.encode("utf-8", "surrogatepass"),
+                (current_confirmation_id or "").encode(),
+            )
         ):
             assert prepared is not None
             status = "dry_run" if dry_run else "confirmation_required"

@@ -37,6 +37,8 @@ tools and the library no longer have to be updated together.
   missing but required, or invalid.
 - zcap-python: A doctor check that raises fails alone. Before, `doctor` lost the results
   of all checks.
+- zcap-python: A `--confirmation-id` that is not ASCII counts as a wrong id. Before, the
+  command failed with `internal_error`.
 
 ## zcap-python 1.0.0rc1 — 2026-12-25
 
