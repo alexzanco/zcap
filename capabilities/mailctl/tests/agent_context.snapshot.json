@@ -1021,6 +1021,10 @@
             },
             "type": "array"
           },
+          "limit_note": {
+            "default": null,
+            "type": "string"
+          },
           "messages": {
             "items": {
               "additionalProperties": false,

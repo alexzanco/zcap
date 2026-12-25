@@ -16,7 +16,14 @@ import urllib.request
 from dataclasses import dataclass, replace
 from email.message import EmailMessage
 
-from mailctl.public_https import UnsubscribeRefused, build_opener, parse_https_url
+from zcap.errors import VendorError
+
+from mailctl.public_https import (
+    Deadline,
+    UnsubscribeRefused,
+    build_opener,
+    parse_https_url,
+)
 
 MAX_ADDRESS_LENGTH = 254
 MAX_SUBJECT_LENGTH = 200
@@ -120,7 +127,10 @@ def unsubscribe_targets(value: str) -> list[str]:
 
 
 def one_click(url: str, timeout: float) -> None:
-    """Perform an RFC 8058 one-click POST without leaving HTTPS."""
+    """Perform an RFC 8058 one-click POST without leaving HTTPS.
+
+    ``timeout`` bounds the whole request, not each read.
+    """
     data = b"List-Unsubscribe=One-Click"
     parse_https_url(url)
     request = urllib.request.Request(
@@ -133,8 +143,22 @@ def one_click(url: str, timeout: float) -> None:
             "User-Agent": "mailctl/1.0",
         },
     )
-    with build_opener().open(request, timeout=timeout):
-        pass
+    late = VendorError(
+        f"one-click unsubscribe did not finish within {timeout:g} seconds; the "
+        "sender may or may not have received it",
+        code="uncertain_outcome",
+    )
+    with Deadline(timeout) as deadline:
+        try:
+            with build_opener().open(request, timeout=timeout):
+                pass
+        except Exception as error:
+            if deadline.expired.is_set():
+                raise late from error
+            raise
+        # A shut socket can read as the end of the headers, that is as success.
+        if deadline.expired.is_set():
+            raise late
 
 
 def _decode(value: str) -> str:

@@ -232,6 +232,7 @@ class MailFetchResult(StrictModel):
     next_cursor: str | None = None
     continuation_hint: str | None = None
     warning: str | None = None
+    limit_note: str | None = None
 
 
 class UnsubscribeResult(StrictModel):

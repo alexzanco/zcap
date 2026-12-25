@@ -36,6 +36,7 @@ class ClickUpctlConfig(BaseModel):
     lists: dict[str, ClickUpList] = {}
     defaults: ClickUpDefaults = ClickUpDefaults()
     workspace_id: NonEmptyString | None = None
+    timezone: NonEmptyString | None = None
 
     @model_validator(mode="after")
     def lists_and_defaults_are_valid(self) -> ClickUpctlConfig:

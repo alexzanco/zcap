@@ -33,6 +33,7 @@ class ChatList(ResultModel):
     total: int = Field(ge=0)
     chats: list[Chat]
     truncated: bool = False
+    hint: str | None = None
 
 
 class Message(ResultModel):
@@ -59,6 +60,8 @@ class MessagePage(ResultModel):
     total: int = Field(ge=0)
     messages: list[Message]
     truncated: bool = False
+    chat_opened: bool
+    notice: str
 
 
 class NumberCheck(ResultModel):
@@ -66,6 +69,8 @@ class NumberCheck(ResultModel):
     number: str
     on_whatsapp: bool
     method: Literal["wa.me best-effort"] = "wa.me best-effort"
+    chat_opened: bool
+    notice: str | None = None
 
 
 class Account(ResultModel):

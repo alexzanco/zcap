@@ -4,12 +4,29 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from zcap.declare import CliFlag
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 DueDate = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+def _path_safe_tag(value: str) -> str:
+    # "." and ".." would change the request path of the tag endpoints.
+    if value in (".", ".."):
+        raise ValueError("a tag cannot be '.' or '..'")
+    return value
+
+
+TagName = Annotated[NonEmptyString, AfterValidator(_path_safe_tag)]
 LeadPriority = Literal["urgent", "high", "normal", "low"]
 RequestId = Annotated[
     str,
@@ -68,13 +85,35 @@ class UpdateLeadArgs(StrictModel):
     status: NonEmptyString | None = None
     priority: LeadPriority | None = None
     due_date: DueDate | None = None
-    tag: Annotated[list[NonEmptyString] | None, CliFlag("--tag")] = None
+    tag: Annotated[
+        list[TagName] | None,
+        CliFlag("--tag"),
+        Field(description="Add this tag; other tags stay."),
+    ] = None
+    remove_tag: Annotated[
+        list[TagName] | None,
+        CliFlag("--remove-tag"),
+        Field(description="Remove this tag from the task."),
+    ] = None
 
     @model_validator(mode="after")
     def patch_is_meaningful(self) -> UpdateLeadArgs:
-        fields = {"name", "description", "status", "priority", "due_date", "tag"}
+        added = {tag.casefold() for tag in self.tag or []}
+        if added & {tag.casefold() for tag in self.remove_tag or []}:
+            raise ValueError("the same tag cannot be in --tag and --remove-tag")
+        fields = {
+            "name",
+            "description",
+            "status",
+            "priority",
+            "due_date",
+            "tag",
+            "remove_tag",
+        }
         supplied = fields & self.model_fields_set
-        if not supplied or all(getattr(self, field) is None for field in supplied):
+        if not supplied or all(
+            getattr(self, field) in (None, []) for field in supplied
+        ):
             raise ValueError("update must contain at least one lead field")
         return self
 
@@ -113,7 +152,16 @@ class UpdateTaskArgs(StrictModel):
     status: NonEmptyString | None = None
     priority: LeadPriority | None = None
     due_date: DueDate | None = None
-    tag: Annotated[list[NonEmptyString] | None, CliFlag("--tag")] = None
+    tag: Annotated[
+        list[TagName] | None,
+        CliFlag("--tag"),
+        Field(description="Add this tag; other tags stay."),
+    ] = None
+    remove_tag: Annotated[
+        list[TagName] | None,
+        CliFlag("--remove-tag"),
+        Field(description="Remove this tag from the task."),
+    ] = None
     close: bool = Field(
         default=False,
         description="Set the list's closed-type status instead of --status.",
@@ -121,13 +169,26 @@ class UpdateTaskArgs(StrictModel):
 
     @model_validator(mode="after")
     def patch_is_meaningful(self) -> UpdateTaskArgs:
+        added = {tag.casefold() for tag in self.tag or []}
+        if added & {tag.casefold() for tag in self.remove_tag or []}:
+            raise ValueError("the same tag cannot be in --tag and --remove-tag")
         if self.close and self.status is not None:
             raise ValueError("use either --close or --status, not both")
-        fields = {"title", "description", "status", "priority", "due_date", "tag"}
+        fields = {
+            "title",
+            "description",
+            "status",
+            "priority",
+            "due_date",
+            "tag",
+            "remove_tag",
+        }
         supplied = fields & self.model_fields_set
         if self.close:
             return self
-        if not supplied or all(getattr(self, field) is None for field in supplied):
+        if not supplied or all(
+            getattr(self, field) in (None, []) for field in supplied
+        ):
             raise ValueError("update must contain at least one task field")
         return self
 

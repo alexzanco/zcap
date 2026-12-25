@@ -22,6 +22,7 @@ def pipeline(transport, **kwargs):
                 "api_token": "pk_test",
                 "lists": {"leads": {"id": "901"}},
                 "defaults": {"leads": "leads", "tasks": "leads"},
+                "timezone": "UTC",
             }
         ),
         "default",
@@ -89,8 +90,9 @@ def test_provider_errors_translate_and_only_get_retries() -> None:
             )
         ).verify_list("leads")
     calls.clear()
-    with pytest.raises(VendorUnavailable):
+    with pytest.raises(VendorError) as write:
         pipeline(unavailable, sleep=lambda _: None)._request("POST", "/task/1")
+    assert write.value.code == "uncertain_outcome"
     assert len(calls) == 1
     with pytest.raises(VendorUnavailable, match="rate limit"):
         pipeline(

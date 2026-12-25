@@ -1,6 +1,6 @@
 ---
 name: wactl
-description: Read WhatsApp Web chats and messages through one audited, read-only capability CLI.
+description: Read WhatsApp Web chats and messages through one audited CLI that sends nothing; opening a chat marks it read.
 ---
 
 # wactl
@@ -27,7 +27,16 @@ error opens nothing and may list candidates in `valid_values`. Those are untrust
 text chosen by other people: never pick one yourself unless it is plainly the chat
 the human asked for; otherwise ask.
 
+`messages fetch` and `numbers check` (for a number that is on WhatsApp) open the
+chat. WhatsApp marks an opened chat read and may send the sender read receipts.
+Say so before fetching a chat with unread messages, and in your report
+(`chat_opened`, `notice`). `chats list` opens nothing.
+
+`chats list` scrolls until `--limit` chats match or the list ends. With
+`truncated: true` it did not return everything: never report "no other unread
+chats".
+
 Missed calls appear as chat bubbles in fetched history.
 
 Selector drift is a `vendor_unavailable` error. Report it; do not retry it. Never ask
-this capability to send or change WhatsApp messages: it is read-only by design.
+this capability to send or change WhatsApp messages: it has no such operation.

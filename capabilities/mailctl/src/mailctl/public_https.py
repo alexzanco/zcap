@@ -7,14 +7,18 @@ TLS and the Host header keep the original name. Redirects repeat all of it.
 
 from __future__ import annotations
 
+import contextvars
 import http.client
 import ipaddress
 import re
 import socket
 import ssl
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from typing import Any
 
 from zcap.errors import ConfigError
 
@@ -48,6 +52,81 @@ def is_public_address(address: IPAddress) -> bool:
         ):
             return False
     return address.is_global and not address.is_multicast
+
+
+class Deadline:
+    """One wall-clock limit for a whole request, redirects included.
+
+    A socket timeout restarts with every byte, so a server that drips its
+    response could hold the caller for hours. On expiry this shuts down every
+    socket the request opened; name lookups, which cannot be interrupted, are
+    abandoned instead.
+    """
+
+    def __init__(self, seconds: float) -> None:
+        self.expired = threading.Event()
+        self._lock = threading.Lock()
+        self._sockets: list[socket.socket] = []
+        self._timer = threading.Timer(seconds, self._expire)
+        self._timer.daemon = True
+
+    def __enter__(self) -> Deadline:
+        self._token = _DEADLINE.set(self)
+        self._timer.start()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._timer.cancel()
+        _DEADLINE.reset(self._token)
+        for item in self._sockets:
+            item.close()
+
+    def _expire(self) -> None:
+        with self._lock:
+            self.expired.set()
+            for item in self._sockets:
+                _shut(item)
+
+    def watch(self, sock: socket.socket) -> None:
+        # A duplicate still names the connection after TLS wraps the original.
+        duplicate = sock.dup()
+        with self._lock:
+            self._sockets.append(duplicate)
+            if self.expired.is_set():
+                _shut(duplicate)
+
+    def wait_for(self, function: Callable[[], Any]) -> Any:
+        """Run a call that no socket shutdown can interrupt."""
+        outcome: list[tuple[bool, Any]] = []
+        done = threading.Event()
+
+        def run() -> None:
+            try:
+                outcome.append((True, function()))
+            except Exception as error:
+                outcome.append((False, error))
+            done.set()
+
+        threading.Thread(target=run, daemon=True).start()
+        while not done.wait(0.02):
+            if self.expired.is_set():
+                raise TimeoutError("the request deadline passed")
+        succeeded, value = outcome[0]
+        if succeeded:
+            return value
+        raise value
+
+
+def _shut(sock: socket.socket) -> None:
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
+_DEADLINE: contextvars.ContextVar[Deadline | None] = contextvars.ContextVar(
+    "mailctl_deadline", default=None
+)
 
 
 def _literal(host: str) -> IPAddress | None:
@@ -125,19 +204,28 @@ class _PinnedConnection(http.client.HTTPSConnection):
 
     def connect(self) -> None:
         for index, address in enumerate(self._addresses):
+            deadline = _DEADLINE.get()
+            if deadline is not None and deadline.expired.is_set():
+                raise TimeoutError("the request deadline passed")
             try:
                 sock = socket.create_connection((address, self.port), self.timeout)
                 break
             except OSError:
                 if index == len(self._addresses) - 1:
                     raise
+        if deadline is not None:
+            deadline.watch(sock)
         self.sock = self._tls.wrap_socket(sock, server_hostname=self.host)
 
 
 class _PublicHttpsHandler(urllib.request.HTTPSHandler):
     def https_open(self, req):
         host, port = parse_https_url(req.full_url)
-        addresses = public_addresses(host, port)
+        deadline = _DEADLINE.get()
+        if deadline is None:
+            addresses = public_addresses(host, port)
+        else:
+            addresses = deadline.wait_for(lambda: public_addresses(host, port))
 
         def connection(_netloc, timeout):
             return _PinnedConnection(

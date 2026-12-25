@@ -177,9 +177,8 @@ def fetch(
     """Fetch one bounded page and record its triage state."""
     account = _account(config, args.account)
     client = gmail_client.GmailClient(account.credentials)
-    page = gmail_client.list_ids(
-        client.service, args.query, args.limit, cursor=args.cursor
-    )
+    limit = min(args.limit, account.max_messages_per_run)
+    page = gmail_client.list_ids(client.service, args.query, limit, cursor=args.cursor)
     ids = page.ids
     messages, failed = client.fetch_metadata(ids)
     summaries = [
@@ -198,6 +197,12 @@ def fetch(
         "requested": len(ids),
         "failed_to_fetch": failed,
         "query": args.query,
+        "limit_note": (
+            f"--limit {args.limit} was lowered to max_messages_per_run={limit} "
+            "of this account"
+            if limit < args.limit
+            else None
+        ),
         "archived_count": len(archived),
         "top_senders": Counter(summary.sender for summary in summaries).most_common(20),
         "messages": [

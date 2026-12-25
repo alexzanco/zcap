@@ -2,6 +2,8 @@
 # Prefer `clickupctl setup`: it verifies each list without exposing the token.
 api_token: "pk_REPLACE_WITH_CLICKUP_API_TOKEN"
 workspace_id: "CLICKUP_WORKSPACE_ID"
+# Optional: the time zone for dates; the default is the ClickUp user's own.
+# timezone: "Europe/Berlin"
 # Optional: aliases are shortcuts; any list in the workspace works by ID.
 lists:
   leads:

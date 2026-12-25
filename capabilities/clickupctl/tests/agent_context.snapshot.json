@@ -179,6 +179,10 @@
             "default": false,
             "type": "boolean"
           },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -186,6 +190,51 @@
           "status": {
             "default": null,
             "type": "string"
+          },
+          "tag_changes": {
+            "default": null,
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "default": null,
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "done",
+                    "failed",
+                    "uncertain",
+                    "not_attempted"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tag",
+                "action",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "url": {
             "default": null,
@@ -815,6 +864,10 @@
             "default": false,
             "type": "boolean"
           },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -822,6 +875,51 @@
           "status": {
             "default": null,
             "type": "string"
+          },
+          "tag_changes": {
+            "default": null,
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "default": null,
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "done",
+                    "failed",
+                    "uncertain",
+                    "not_attempted"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tag",
+                "action",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "url": {
             "default": null,
@@ -1394,6 +1492,18 @@
           }
         },
         {
+          "name": "--remove-tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Remove this tag from the task."
+        },
+        {
           "name": "--status",
           "type": "string",
           "required": false,
@@ -1413,7 +1523,8 @@
           "schema": {
             "minLength": 1,
             "type": "string"
-          }
+          },
+          "description": "Add this tag; other tags stay."
         }
       ],
       "examples": [
@@ -1426,6 +1537,10 @@
             "default": false,
             "type": "boolean"
           },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -1433,6 +1548,51 @@
           "status": {
             "default": null,
             "type": "string"
+          },
+          "tag_changes": {
+            "default": null,
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "default": null,
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "done",
+                    "failed",
+                    "uncertain",
+                    "not_attempted"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tag",
+                "action",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "url": {
             "default": null,
@@ -1956,6 +2116,10 @@
             "default": false,
             "type": "boolean"
           },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -1963,6 +2127,51 @@
           "status": {
             "default": null,
             "type": "string"
+          },
+          "tag_changes": {
+            "default": null,
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "default": null,
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "done",
+                    "failed",
+                    "uncertain",
+                    "not_attempted"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tag",
+                "action",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "url": {
             "default": null,
@@ -2683,6 +2892,18 @@
           }
         },
         {
+          "name": "--remove-tag",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "repeatable": true,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Remove this tag from the task."
+        },
+        {
           "name": "--status",
           "type": "string",
           "required": false,
@@ -2702,7 +2923,8 @@
           "schema": {
             "minLength": 1,
             "type": "string"
-          }
+          },
+          "description": "Add this tag; other tags stay."
         },
         {
           "name": "--task-id",
@@ -2737,6 +2959,10 @@
             "default": false,
             "type": "boolean"
           },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -2744,6 +2970,51 @@
           "status": {
             "default": null,
             "type": "string"
+          },
+          "tag_changes": {
+            "default": null,
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                "error": {
+                  "default": null,
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "done",
+                    "failed",
+                    "uncertain",
+                    "not_attempted"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tag",
+                "action",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "url": {
             "default": null,

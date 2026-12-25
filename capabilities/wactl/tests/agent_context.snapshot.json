@@ -368,6 +368,10 @@
             },
             "type": "array"
           },
+          "hint": {
+            "default": null,
+            "type": "string"
+          },
           "total": {
             "minimum": 0,
             "type": "integer"
@@ -535,7 +539,7 @@
         "fetch"
       ],
       "operation": "messages.fetch",
-      "description": "Fetch bounded message history by exact chat name or phone number.",
+      "description": "Fetch messages by exact chat name or number; this marks the chat read.",
       "flags": [
         {
           "name": "--account",
@@ -605,6 +609,9 @@
           "chat": {
             "type": "string"
           },
+          "chat_opened": {
+            "type": "boolean"
+          },
           "messages": {
             "items": {
               "additionalProperties": false,
@@ -634,6 +641,9 @@
             },
             "type": "array"
           },
+          "notice": {
+            "type": "string"
+          },
           "total": {
             "minimum": 0,
             "type": "integer"
@@ -647,7 +657,9 @@
           "account",
           "chat",
           "total",
-          "messages"
+          "messages",
+          "chat_opened",
+          "notice"
         ],
         "type": "object"
       },
@@ -665,7 +677,7 @@
         "check"
       ],
       "operation": "numbers.check",
-      "description": "Best-effort check whether a phone number opens in WhatsApp Web.",
+      "description": "Best-effort phone check; a number on WhatsApp has its chat marked read.",
       "flags": [
         {
           "name": "--account",
@@ -720,9 +732,16 @@
           "account": {
             "type": "string"
           },
+          "chat_opened": {
+            "type": "boolean"
+          },
           "method": {
             "const": "wa.me best-effort",
             "default": "wa.me best-effort",
+            "type": "string"
+          },
+          "notice": {
+            "default": null,
             "type": "string"
           },
           "number": {
@@ -735,7 +754,8 @@
         "required": [
           "account",
           "number",
-          "on_whatsapp"
+          "on_whatsapp",
+          "chat_opened"
         ],
         "type": "object"
       },

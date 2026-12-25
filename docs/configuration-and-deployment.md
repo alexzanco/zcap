@@ -31,26 +31,44 @@ This is selection, not authorization. An agent process that can read both roots 
 select either configuration; setting an environment variable does not prevent that
 access. The same principle applies to ClickUp lists and every other capability.
 
-## Pinned Hermes deployment
+## Deploying under an agent runner
 
-Keep a checkout per deployed commit. Install the capability CLIs and their
-dependencies from that checkout's lockfile:
+Any agent runner that can load a skill file and run a command can use these
+tools. Deploy the CLIs and their skills from the same commit, so that the skill
+never describes a command the binary does not have.
 
-```bash
-git switch --detach <full-commit-sha>
-uv sync --locked --no-editable --no-dev \
-  --package zcap-mailctl --package zcap-calctl --package zcap-taskctl \
-  --package zcap-clickupctl --package zcap-wactl
-```
+1. Keep a checkout per deployed commit and install the capability CLIs from its
+   lockfile:
 
-Add the checkout's absolute `capabilities` directory once to the Hermes profile's
-`skills.external_dirs`. Remove duplicate installations of these skills from that
-profile's lookup paths. Put the same checkout's `.venv/bin` first on the PATH of
-the Hermes terminal backend. Set it in the launch environment and check whether
-the terminal's shell startup files reorder PATH.
+   ```bash
+   git switch --detach <full-commit-sha>
+   uv sync --locked --no-editable --no-dev \
+     --package zcap-mailctl --package zcap-calctl --package zcap-taskctl \
+     --package zcap-clickupctl --package zcap-wactl
+   ```
 
-Run the preflight from the checkout using the Python interpreter that runs Hermes
-and the same profile and PATH as its launcher:
+2. Point the runner's skill lookup at the checkout's `capabilities` directory, or
+   copy each `capabilities/<tool>/skill/SKILL.md` into it, and remove older copies
+   of the same skills from that lookup path.
+3. Put the same checkout's `.venv/bin` first on the `PATH` of the shell the runner
+   executes commands in. Shell startup files can reorder `PATH`, so check inside
+   that shell with `command -v mailctl`.
+4. Check the result from that shell: `mailctl agent-context --json` and
+   `mailctl doctor --json`, and the same for the other tools. For a runner that
+   executes commands on another machine or in a container, make the checkout and
+   its environment available there.
+
+For an upgrade, install the new revision in a separate checkout and switch the
+skill directory and `PATH` together. Keep the previous checkout until the checks
+pass, so that both can be rolled back together.
+
+### Example: Hermes
+
+With Hermes, add the `capabilities` directory once to the profile's
+`skills.external_dirs` and set `PATH` in the launch environment of the terminal
+backend. `scripts/check_hermes_deployment.py` automates the checks above; run it
+from the checkout with the Python interpreter, profile and `PATH` that run
+Hermes:
 
 ```bash
 PATH="$PWD/.venv/bin:$PATH" HERMES_HOME=/path/to/profile \
@@ -58,18 +76,14 @@ PATH="$PWD/.venv/bin:$PATH" HERMES_HOME=/path/to/profile \
   --bin-dir "$PWD/.venv/bin"
 ```
 
-The preflight resolves skill names through Hermes and runs CLI discovery through
-that profile's terminal backend. It catches missing or ambiguous skills,
-different skill content, shadowed binaries, and drift in the command paths,
-flags, and exit codes. For a non-local backend, make the checkout and pinned
-environment available at the same paths in the terminal. Discovery uses scratch
-configuration and state and makes no provider calls.
+It resolves skill names through Hermes and runs CLI discovery through that
+profile's terminal backend, catching missing or ambiguous skills, different skill
+content, shadowed binaries and drift in command paths, flags and exit codes.
+Discovery uses scratch configuration and state and makes no provider calls.
 
-For an upgrade, install the new revision in a separate checkout and switch the
-skill directory and PATH together. Keep the previous checkout and environment
-until preflight passes so you can roll back both together.
+### Shared `uv tool` launchers
 
-If the terminal already uses shared `uv tool` launchers, build wheels from the
+If the runner's shell already uses shared `uv tool` launchers, build wheels from the
 pinned checkout into a versioned directory. Export the lockfile constraints and
 install the capability wheel together with the matching `zcap-python` wheel. Wheel
 files use the distribution names (`zcap_mailctl-*.whl`, `zcap_python-*.whl`). For example:
@@ -93,16 +107,16 @@ configuration and audit state.
 Export constraints for every capability you install. A shared tool installed before
 the 0.6.0 distribution rename is registered under its old name (`mailctl`, ...):
 run `uv tool uninstall mailctl` before installing `zcap_mailctl-*.whl`, otherwise
-both tools claim the `mailctl` executable. Run preflight with
-`--bin-dir "$(uv tool dir --bin)"` for shared launchers. Profiles using those
+both tools claim the `mailctl` executable. For shared launchers the binaries are in
+`"$(uv tool dir --bin)"`. Profiles using those
 launchers should point their skills at the same release.
 
 ## Isolated agent identities
 
 For separate personal and business agent identities, give each runtime a different
 persistent configuration *and* state root, normally retaining `default` as the
-configuration name inside each root. The following runtime-neutral environment
-shape is suitable for Hermes-style profile launchers:
+configuration name inside each root. The following environment shape works for any
+runner that starts each identity with its own environment:
 
 ```bash
 # personal profile environment
