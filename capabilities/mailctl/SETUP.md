@@ -60,6 +60,8 @@ sender wrote, so the preview names each destination. A mailto target may name on
 recipient, a one-line subject (200 characters) and a body (1000 characters).
 One-click requests go only to publicly routable hosts and connect directly,
 ignoring `HTTPS_PROXY`: a proxy would resolve the name outside that check.
+A batch preview that cannot fit every destination skips the unlisted ones; they
+are reported in `unsubscribe_deferred`.
 
 ## Agent-runtime integration
 

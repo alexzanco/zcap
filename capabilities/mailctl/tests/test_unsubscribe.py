@@ -175,19 +175,23 @@ def test_run_dry_run_does_not_contact_target(monkeypatch) -> None:
     }
 
 
+def target(name: str) -> unsubscribe.UnsubscribeTarget:
+    return unsubscribe.UnsubscribeTarget("one-click", f"https://{name}/u", name)
+
+
 def test_run_batch_defers_remainder_after_wall_clock_budget(monkeypatch) -> None:
     times = iter([0.0, 0.1, 2.0])
     monkeypatch.setattr(unsubscribe.time, "monotonic", lambda: next(times))
     monkeypatch.setattr(
         unsubscribe,
-        "run",
+        "perform",
         lambda *_args, **_kwargs: {"status": "unsubscribed"},
     )
 
     done, errors, deferred = unsubscribe.run_batch(
         object(),
         ["one", "two"],
-        {},
+        {"one": target("one"), "two": target("two")},
         budget=1.0,
         per_call=0.1,
     )
@@ -198,17 +202,17 @@ def test_run_batch_defers_remainder_after_wall_clock_budget(monkeypatch) -> None
 def test_run_batch_continues_after_endpoint_error(monkeypatch) -> None:
     monkeypatch.setattr(unsubscribe.time, "monotonic", lambda: 0.0)
 
-    def run(_client, message_id, **_kwargs):
-        if message_id == "bad":
+    def perform(_client, chosen, **_kwargs):
+        if chosen.destination == "bad":
             raise RuntimeError("endpoint failed")
         return {"status": "unsubscribed"}
 
-    monkeypatch.setattr(unsubscribe, "run", run)
+    monkeypatch.setattr(unsubscribe, "perform", perform)
 
     done, errors, deferred = unsubscribe.run_batch(
         object(),
         ["bad", "good"],
-        {},
+        {"bad": target("bad"), "good": target("good")},
         budget=1.0,
         per_call=0.1,
     )
