@@ -11,7 +11,7 @@ distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
-## zcap-python 0.7.1 / zcap-mailctl 0.5.0 / zcap-calctl 0.4.1 / zcap-taskctl 0.4.1 / zcap-clickupctl 0.2.2 / zcap-wactl 0.2.2 — not yet released
+## zcap-python 0.7.1 / zcap-mailctl 0.5.0 / zcap-calctl 0.4.1 / zcap-taskctl 0.4.1 / zcap-clickupctl 0.2.2 / zcap-wactl 0.2.2 — 2026-12-25
 
 ### Security
 - zcap-python: a dry run of an unconfirmed mutation no longer echoes its raw
