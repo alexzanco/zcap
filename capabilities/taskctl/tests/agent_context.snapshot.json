@@ -1568,8 +1568,10 @@
           "default": false,
           "schema": {
             "default": false,
+            "description": "Move a subtask to the top level. Without it and without --parent-task-id a move within one list keeps the current parent.",
             "type": "boolean"
-          }
+          },
+          "description": "Move a subtask to the top level. Without it and without --parent-task-id a move within one list keeps the current parent."
         }
       ],
       "examples": [

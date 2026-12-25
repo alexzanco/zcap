@@ -26,6 +26,8 @@ Choose an explicit account and retain the task-list ID from results. Read the
 target list and current task before proposing a mutation. Follow `next_cursor`
 with `--cursor` when a page is truncated.
 
+`tasks list` leaves completed tasks out unless `--show-completed` is given.
+
 ```bash
 taskctl tasklists list --account personal --json
 taskctl tasklists get --account personal --tasklist-id "@default" --json
@@ -82,6 +84,14 @@ taskctl tasks move --account personal --tasklist-id "@default" \
 taskctl tasks delete --account personal --tasklist-id "@default" \
   --task-id "TASK_ID" --dry-run --json
 ```
+
+An update preview lists the old and new value of each field under `changes`. A
+value marked `[cut: ...]` is longer than shown.
+
+A move within one list keeps a subtask under its parent. Use `--top-level` to
+take it out. A move to another list puts it at the top level there unless
+`--parent-task-id` names a task in that list. Without `--previous-task-id` the
+task goes first among its siblings; the preview says where it will land.
 
 Translate previews into plain language and ask for a clear decision. Never
 bypass a refusal or the capability CLI's confirmation requirement. A
