@@ -5,7 +5,7 @@ from importlib.metadata import version
 from zcap.capability import Capability
 from zcap.declare import CapabilityDeclaration, CliFlag, CliValue
 from zcap.doctor import check_binary, check_importable
-from zcap.envelope import read_result
+from zcap.envelope import fit_page, read_result
 from zcap.errors import (
     ConfigError,
     UncertainOutcome,
@@ -42,6 +42,7 @@ __all__ = [
     "ConfigError",
     "UncertainOutcome",
     "read_result",
+    "fit_page",
     "check_binary",
     "check_importable",
     "register_google_onboarding",

@@ -24,6 +24,8 @@ tools and the library no longer have to be updated together.
   still `uncertain_outcome`.
 - zcap-python: `Capability(..., errors_to_stdout=True)` writes error envelopes to stdout.
   The default stays stderr.
+- zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
+  `next_cursor`.
 
 ### Changed
 - zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names

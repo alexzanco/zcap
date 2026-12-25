@@ -10,7 +10,7 @@ import re
 import sys
 import time
 import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
@@ -239,6 +239,52 @@ def bound(payload: Any, *, spill_dir: Path, name_hint: str) -> Any:
         name_hint=name_hint,
         include_summary=True,
     )
+
+
+# Room inside the inline limit for the envelope around one page of rows.
+_PAGE_ENVELOPE_BYTES = 512
+
+
+def fit_page(
+    rows: Sequence[Any],
+    cursor_after: Callable[[int], str | None],
+    *,
+    key: str = "items",
+    extra: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return as many leading ``rows`` as fit inline, with the matching cursor.
+
+    ``cursor_after(count)`` returns the cursor that continues after the first
+    ``count`` rows, or ``None`` when nothing follows them. The result is
+    ``{key: rows[:count], "next_cursor": ..., **extra}``. Rows must be plain
+    JSON values in their final form. One row is always kept, so that paging
+    advances; if that row alone is too large, the result spills as usual.
+    """
+    extra = dict(extra or {})
+    if key == "next_cursor" or {key, "next_cursor"} & extra.keys():
+        raise ValueError(f"{key!r} and 'next_cursor' belong to the page")
+
+    def page(count: int) -> dict[str, Any]:
+        return {key: list(rows[:count]), "next_cursor": cursor_after(count), **extra}
+
+    def fits(candidate: dict[str, Any]) -> bool:
+        text = json.dumps(candidate, ensure_ascii=False, separators=(",", ":"))
+        size = len(text.encode("utf-8", "replace"))
+        return size <= INLINE_LIMIT_BYTES - _PAGE_ENVELOPE_BYTES
+
+    everything = page(len(rows))
+    if len(rows) <= 1 or fits(everything):
+        return everything
+    low, high = 1, len(rows) - 1
+    best = page(1)
+    while low <= high:
+        middle = (low + high) // 2
+        candidate = page(middle)
+        if fits(candidate):
+            best, low = candidate, middle + 1
+        else:
+            high = middle - 1
+    return best
 
 
 def _clip(value: object, limit: int) -> str:
@@ -514,5 +560,6 @@ __all__ = [
     "STANDARD_EXIT_CODES",
     "ok",
     "fail",
+    "fit_page",
     "read_result",
 ]
