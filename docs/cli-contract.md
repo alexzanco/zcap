@@ -13,10 +13,31 @@ go to stderr. Every complete inline envelope is at most 4096 bytes.
 
 Every data command accepts the exact, idempotent `--json` flag and
 `--deliver stdout|file:<path>`. JSON is the only v1 data format. File delivery
-is atomic and private; stdout receives only a bounded, content-free receipt.
-Automatic framework spill files retain the newest 100 regular files in a
-capability's `results/` directory. Explicit `--deliver file:<path>` targets are
-never part of that retention policy.
+is atomic and private; stdout receives only a bounded, content-free receipt. The
+file holds the complete envelope, however large. The target is checked before the
+operation runs. If writing still fails afterwards, the command exits 0 with the
+result on stdout and a warning.
+
+An envelope that would exceed the bound moves its `result` (or `error.details`)
+to a private file and carries `spilled: true`; the value is then a
+`{path, hash, bytes}` receipt, and the file holds the bare value, not an
+envelope. Never infer this from the shape of `result`. Python callers use
+`zcap.read_result(envelope)`. If even that envelope is too large, warnings move
+to a file too and `warning_count` says how many there were. Automatic spill files
+are kept in a capability's `results/` directory for at least 7 days and pruned
+by age at a later spill. Explicit `--deliver file:<path>` targets are never
+pruned.
+
+Text that is not valid Unicode is replaced with `?`. NaN and Infinity are never
+emitted: a read fails with `internal_error`, and a completed mutation reports
+`status: "partial"` with `outcome_available: false`.
+
+## Retries
+
+Retry only an error with `retryable: true`. No failure after a change may have
+started carries it. A write whose outcome is unknown (a timeout, a lost
+connection, an undeclared outcome status) is `uncertain_outcome`: inspect the
+target before running it again.
 
 ## Commands and errors
 
@@ -46,9 +67,12 @@ Consequential operations expose `--dry-run`. For an unconfirmed mutation the
 dry run's `planned` value is the operation's audit projection (or only the
 argument field names when it declares none), never the raw arguments;
 hidden-input fields are redacted, and such commands have no `--dry-run` example.
-Confirmation binds validated
-arguments, canonical preview, and prepared provider state. It is not human
-authorization. Calendar creation additionally requires a caller request ID and
+The confirmation ID binds
+validated arguments, canonical preview, prepared provider state and a digest of
+the capability configuration. It only shows that none of these changed since the
+preview. It is not proof that a human, or anyone, approved the change: it can be
+computed without showing a preview to anybody, and it stays valid after use
+while nothing it covers changes. Calendar creation additionally requires a caller request ID and
 a deterministic provider ID so retrying an identical confirmed request returns
 `existing: true`; conflicting content fails without mutation.
 

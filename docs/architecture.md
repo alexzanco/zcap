@@ -49,9 +49,10 @@ Confirmed mutations prepare an immutable artifact containing a canonical JSON
 preview, safe fingerprint, and execution closure.
 
 The confirmation ID hashes the contract, capability, selected configuration,
-operation, validated arguments, canonical preview, and prepared fingerprint. A
-missing or stale ID returns the current artifact without dispatch. This binds
-unchanged prepared state; it does not independently attest human approval. Real
+operation, validated arguments, canonical preview, prepared fingerprint, and a
+digest of the configuration. A missing or stale ID returns the current artifact
+without dispatch. This binds unchanged prepared state; it is not proof of
+approval, and it can be computed without showing anyone a preview. Real
 approval requires an external trusted channel holding a signed assertion over the
 prepared artifact and remains outside this repository.
 
@@ -60,7 +61,8 @@ a fail-closed `started` audit write does execution receive checkpoint authority.
 Thus preparation cannot record execution progress. A terminal audit failure after
 dispatch preserves the successful capability result and invocation ID with a
 bounded, non-retry warning. A dispatch exception remains the primary error even if
-its terminal audit write also fails.
+its terminal audit write also fails. Nothing raised or failing after dispatch is
+retryable.
 
 Pydantic result-model declarations are enforced after successful dispatch and
 serialized in JSON mode. A read mismatch is a bounded non-retryable internal

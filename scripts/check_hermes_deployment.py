@@ -44,7 +44,7 @@ def cli_problem(name: str, bin_dir: Path) -> str | None:
         context = envelope["result"]
         if not isinstance(context, dict):
             return "agent-context result is not an object"
-        if "path" in context:
+        if envelope.get("spilled"):
             receipt = Path(context["path"]).resolve()
             if not receipt.is_relative_to(Path(root).resolve()):
                 return "agent-context receipt is outside the scratch state root"

@@ -37,7 +37,7 @@ def _derived_config_summary(
                 key: "[REDACTED]" if is_secret_key(key) else redact(item)
                 for key, item in value.items()
             }
-        if isinstance(value, list):
+        if isinstance(value, list | tuple):
             return [redact(item) for item in value]
         return value
 

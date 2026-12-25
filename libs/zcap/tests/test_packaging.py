@@ -38,7 +38,7 @@ def test_distribution_declares_and_contains_its_license(package) -> None:
 def test_tool_requires_the_fixed_framework(tool) -> None:
     metadata = project(REPOSITORY / "capabilities" / tool)
 
-    assert "zcap-python>=0.7.2,<1" in metadata["dependencies"]
+    assert "zcap-python>=0.8,<0.9" in metadata["dependencies"]
 
 
 @pytest.mark.parametrize("tool", TOOLS)

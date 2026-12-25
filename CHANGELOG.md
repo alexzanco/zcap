@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project is pre-1.0,
 so minor versions may carry breaking changes; these are marked accordingly.
 
-Versions are per-package. `zcap-python` (the `zcap` library) is at `0.7.2`;
+Versions are per-package. `zcap-python` (the `zcap` library) is at `0.8.0` (unreleased);
 `zcap-mailctl` is at `0.6.0`, `zcap-calctl` and `zcap-taskctl` at `0.5.0`, and
 `zcap-clickupctl` and `zcap-wactl` at `0.3.0`. Entries before 0.6.0 use the old
 distribution names (`zcap`, `mailctl`, ...).
@@ -30,6 +30,40 @@ distribution names (`zcap`, `mailctl`, ...).
   unless `--top-level` or `--parent-task-id` is given. The preview has `changes`
   (list, parent, position), and `movement` shows what will be sent rather than
   the flags typed (REV2-R5-014).
+
+## zcap-python 0.8.0 (unreleased)
+
+The tools now require `zcap-python>=0.8,<0.9`; release it before any of them.
+
+### Fixed
+- A change that succeeded is no longer reported as failed because its text is not
+  valid Unicode, its `--deliver` file cannot be written, its result cannot be
+  encoded or stored, or its status is undeclared. No failure after a change may
+  have started is `retryable`: a vendor outage or timeout while executing a
+  mutation is now `uncertain_outcome`.
+- `--deliver` targets are checked before the operation runs. A later write failure
+  exits 0 with the result on stdout and a warning.
+- (breaking) `--deliver file:` writes the complete envelope with the real result,
+  not an envelope wrapping a second envelope or a spill receipt.
+- Audit history shows capability-declared statuses instead of `incomplete`.
+- The smallest envelope keeps `dry_run`, `status`, `invocation_id` and a
+  `warning_count`; truncated errors keep `retryable` and `confirmation_id`.
+- (breaking) NaN and Infinity are refused instead of being written as invalid JSON.
+
+### Added
+- `spilled: true` on envelopes whose result or error details are in a file,
+  `zcap.read_result()` and `zcap.UncertainOutcome`.
+
+### Changed
+- (breaking) Automatic spill files are pruned by age (7 days), no longer by count.
+- (breaking) The confirmation ID also covers the configuration, so IDs issued by
+  0.7 are refused once. It detects change; it is not proof of approval.
+
+### Security
+- Audit redaction covers camelCase names, more secret names and tuples.
+- `$ZCAP_SOURCE` needs the same confirmation as `--from` (`--yes` without a
+  terminal).
+- Documented that installs from PyPI are not locked.
 
 ## zcap-python 0.7.2 / zcap-mailctl 0.6.0 / zcap-calctl 0.5.0 / zcap-taskctl 0.5.0 / zcap-clickupctl 0.3.0 / zcap-wactl 0.3.0 — 2026-12-25
 

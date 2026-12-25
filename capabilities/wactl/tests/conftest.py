@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pytest
 import yaml
 
 from wactl.browser import WaBrowser
 from wactl.capability import wactl
 from zcap.errors import ConfigError, VendorUnavailable
+
+sys.path.append(str(Path(__file__).parents[3]))
+from testing_isolation import isolated_home  # noqa: E402, F401
 
 
 class FakeWaBrowser:
