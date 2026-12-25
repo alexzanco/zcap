@@ -116,6 +116,15 @@ class EventsListArgs(AccountArgs):
         return self
 
 
+class GetEventArgs(AccountArgs):
+    calendar_id: NonEmptyString | None = None
+    event_id: NonEmptyString
+    full_description: bool = Field(
+        default=False,
+        description="Return the whole description, not only its first 1000 characters.",
+    )
+
+
 class AgendaArgs(AccountArgs):
     calendar_id: NonEmptyString | None = None
     hours: int = Field(default=24, ge=1, le=24 * 366)
@@ -203,6 +212,13 @@ class CreateEventArgs(AccountArgs):
 class UpdateEventArgs(AccountArgs):
     calendar_id: NonEmptyString | None = None
     event_id: NonEmptyString
+    series: bool = Field(
+        default=False,
+        description=(
+            "Required when the event id is a recurring series; the change then "
+            "applies to every occurrence."
+        ),
+    )
     summary: NonEmptyString | None = None
     start: AwareDatetime | None = None
     end: AwareDatetime | None = None
@@ -269,6 +285,13 @@ class UpdateEventArgs(AccountArgs):
 class DeleteEventArgs(AccountArgs):
     calendar_id: NonEmptyString | None = None
     event_id: NonEmptyString
+    series: bool = Field(
+        default=False,
+        description=(
+            "Required when the event id is a recurring series; the change then "
+            "applies to every occurrence."
+        ),
+    )
 
 
 class EventPreview(StrictModel):
@@ -278,6 +301,8 @@ class EventPreview(StrictModel):
     summary: str | None = None
     start: dict[str, str] = Field(default_factory=dict)
     end: dict[str, str] = Field(default_factory=dict)
+    recurrence: list[str] = Field(default_factory=list)
+    recurring_event_id: str | None = None
     attendees: list[dict[str, str | None]] = Field(default_factory=list)
     reminders: ReminderState | None = None
 

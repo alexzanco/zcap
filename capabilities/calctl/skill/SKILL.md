@@ -42,6 +42,22 @@ scheduling questions. Preserve the account and calendar ID shown in results.
 State the time window and timezone used when reporting availability.
 Follow `next_cursor` with `--cursor` whenever a list result is truncated.
 
+`events list` and `events agenda` return the individual occurrences of recurring
+events. An occurrence carries `recurring_event_id`, the id of its whole series.
+
+## Read the full description before rewriting it
+
+Results cut a description at 1000 characters and then set
+`description_truncated`. An update replaces the whole description, so never
+build a new one from a cut text. Read the full text first:
+
+```bash
+calctl events get --account personal --event-id "..." --full-description --json
+```
+
+A large result comes back as a file path; read the file. The update preview
+warns when the new description is shorter than the stored one; tell the user.
+
 ## Choose event reminders
 
 When the user says only “remind me,” use a popup reminder. Use email only when
@@ -91,6 +107,14 @@ calctl events update --account personal --event-id "..." \
   --reminder-mode none --dry-run --json
 calctl events delete --account personal --event-id "..." --dry-run --json
 ```
+
+For a recurring event, decide with the user whether the change is for one
+occurrence or the whole series. For one occurrence, use the occurrence's own id;
+the preview says "this occurrence only". For the whole series, use its
+`recurring_event_id` and add `--series`; the preview says it changes every
+occurrence, past and future, so tell the user exactly that. A series id without
+`--series` is refused. Never add `--series` just to get past that refusal.
+Changing "this and all following" occurrences is not supported.
 
 Never paste the raw CLI output, the confirmation ID, or any JSON into the conversation, and never
 say "dry run," "confirm flag," or name the CLI or its flags. Translate the
