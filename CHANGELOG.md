@@ -15,6 +15,11 @@ The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so t
 tools and the library no longer have to be updated together.
 
 ### Added
+- zcap-python (experimental): A rules file can make an operation `allow`, `ask` or
+  `never`. With `ask`, a person approves it on their phone through Telegram;
+  `zcap approval setup` and `zcap approval test` set that up. It stops a careless
+  agent, not one that works around it. Without a rules file nothing changes. See
+  [docs/approval.md](docs/approval.md).
 - zcap-python: A doctor check with one required parameter receives the selected
   configuration, so it can test a login.
 - zcap-python: An unexpected error names the exception type in `suggestion`, and

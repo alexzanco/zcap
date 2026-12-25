@@ -204,7 +204,8 @@ deferred non-goal.
 
 There is no workflow engine, approval broker, durable assertion store, provider
 adapter base class, capability manifest, engine adapter, or agent-runtime
-dependency. Jobs remain conditional on a real asynchronous provider;
+dependency. The experimental [phone approval](approval.md) is a step inside the
+tool process, not a broker. Jobs remain conditional on a real asynchronous provider;
 webhooks and upstream feedback remain deferred.
 
 ## Declarative capability CLI

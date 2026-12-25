@@ -47,20 +47,21 @@ This is the one table of exit codes. Other documents refer to it.
 | 2 | Invalid input | `invalid_input`, `unknown_operation`, `idempotency_conflict` |
 | 3 | Not found | `not_found` |
 | 4 | Confirmation required; the preview is in the envelope | `confirmation_required` |
-| 5 | Reserved, not returned yet | `approval_pending` |
-| 6 | Reserved, not returned yet | `approval_denied`, `policy_denied` |
+| 5 | A person was asked; nothing has run | `approval_pending` |
+| 6 | Refused by a person or by the rules; nothing has run | `approval_denied`, `policy_denied` |
 | 7 | A vendor could not be reached; also a failed `doctor` check | `vendor_unavailable` |
-| 8 | Reserved, not returned yet | `approval_unavailable` |
+| 8 | A person could not be asked; nothing has run | `approval_unavailable` |
 | 9 | A vendor failed | `vendor_error` |
 | 10 | Internal error, and every code not listed here | `internal_error`, `uncertain_outcome`, others |
 
 A capability may declare more codes for its own outcome statuses, from 1 to 125
-and outside this table, reserved rows included. The reserved error codes cannot
+and outside this table. The error codes of exits 5, 6 and 8 cannot
 be used as outcome statuses. `agent-context` lists the declared codes in
 `exit_codes`.
 
-A later release may let a rules file, written by the user, make any mutation
-return one of the reserved codes. Without a rules file nothing changes.
+Exits 5, 6 and 8 happen only when a user wrote a rules file. It can make any
+mutation return them. Without a rules file nothing changes. This is
+[experimental](approval.md).
 
 The first word of a command cannot be `approval`, `mcp`, `policy` or `setup`.
 These words are reserved for the framework.

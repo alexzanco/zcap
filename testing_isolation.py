@@ -49,4 +49,18 @@ def isolated_home(tmp_path_factory, monkeypatch) -> Path:
     root = tmp_path_factory.mktemp("home")
     for name, value in _folders(root).items():
         monkeypatch.setenv(name, value)
+    _isolate_rules(root, monkeypatch)
     return root
+
+
+def _isolate_rules(root: Path, monkeypatch) -> None:
+    """No environment variable moves the rules file, so point the code elsewhere.
+
+    Without this a developer's own rules would apply to the tests.
+    """
+    try:
+        from zcap import policy
+    except ImportError:  # the oldest supported zcap-python has no rules file
+        return
+    monkeypatch.setattr(policy, "SYSTEM_POLICY", root / "etc" / "policy.yaml")
+    monkeypatch.setattr(policy, "account_home", lambda: root)
