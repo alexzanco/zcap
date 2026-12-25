@@ -3,9 +3,12 @@
 Install the capability, then run the local human setup flow:
 
 ```bash
-uv tool install .
+uv tool install zcap-clickupctl
 clickupctl setup
 ```
+
+To install from a [repository checkout](https://github.com/alexzanco/zcap) instead,
+run `uv tool install .` in `capabilities/clickupctl`.
 
 The distribution is named `zcap-clickupctl`; the command stays `clickupctl`. If
 `uv tool list` still shows a tool named `clickupctl` (installed before the
@@ -31,7 +34,7 @@ clickupctl tasks search --list LIST_ID --json
 clickupctl comments list --task-id TASK_ID --json
 ```
 
-Copy `config.example.yaml` only when a local operator can protect the destination;
+Copy [`config.example.yaml`](https://github.com/alexzanco/zcap/blob/main/capabilities/clickupctl/config.example.yaml) only when a local operator can protect the destination;
 do not pass tokens on command lines. Aliases are optional shortcuts; any list in
 the workspace also works as `--list LIST_ID`. An explicit `--list` overrides the
 relevant lead or task default; without a default, lead and task commands need one.
@@ -49,13 +52,22 @@ the personal workspace, add no aliases. Keep one folder per area in ClickUp; age
 read `hierarchy get`, propose `lists create --folder ID`, and use `tasks search`
 for reviews.
 
+## Personal data
+
+Leads, tasks and comments can contain personal data such as contact details.
+`clickupctl` keeps on your machine the API token in its configuration and, in its
+state directory (`~/.local/state/clickupctl`), the audit log, a record of create
+requests and large results, which include task content. Whatever your agent reads
+is sent to the model provider it uses. You are responsible for having a lawful
+basis for that, for the provider's terms and for deleting data you no longer need.
+
 ## Agent-runtime integration
 
-Install `skill/SKILL.md` through the runtime's documented skill mechanism and make
+Install [`skill/SKILL.md`](https://github.com/alexzanco/zcap/blob/main/capabilities/clickupctl/skill/SKILL.md) through the runtime's documented skill mechanism and make
 `clickupctl` available on its executable path. The skill discovers only declared
 operations; it never calls ClickUp directly. Keep setup local and human-run.
 
 For separate agent identities, use distinct persistent `ZCAP_CONFIG_HOME` and
 `ZCAP_STATE_HOME` roots, normally with `default` configuration in each. See the
-[configuration and deployment guide](../../docs/configuration-and-deployment.md)
+[configuration and deployment guide](https://github.com/alexzanco/zcap/blob/main/docs/configuration-and-deployment.md)
 for selection versus isolation guidance.

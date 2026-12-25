@@ -4,10 +4,11 @@ import base64
 import urllib.error
 import urllib.request
 from email import message_from_bytes
+from email.policy import default
 
 import pytest
 
-from mailctl import unsubscribe
+from mailctl import public_https, unsubscribe
 
 
 def message(*headers: tuple[str, str]) -> dict:
@@ -33,6 +34,13 @@ class OpenResponse:
         return None
 
 
+def test_targets_skip_a_malformed_uri_and_keep_the_rest() -> None:
+    assert unsubscribe.unsubscribe_targets("<https://[x>") == []
+    assert unsubscribe.unsubscribe_targets(
+        "<https://[x>, <mailto:leave@list.example>"
+    ) == ["mailto:leave@list.example"]
+
+
 def test_one_click_posts_rfc_8058_body(monkeypatch) -> None:
     seen: list[tuple[urllib.request.Request, int]] = []
 
@@ -41,11 +49,7 @@ def test_one_click_posts_rfc_8058_body(monkeypatch) -> None:
             seen.append((request, timeout))
             return OpenResponse()
 
-    monkeypatch.setattr(
-        unsubscribe.urllib.request,
-        "build_opener",
-        lambda _handler: Opener(),
-    )
+    monkeypatch.setattr(unsubscribe, "build_opener", Opener)
 
     unsubscribe.one_click("https://example.test/unsubscribe", 7)
 
@@ -55,41 +59,29 @@ def test_one_click_posts_rfc_8058_body(monkeypatch) -> None:
     assert timeout == 7
 
 
-def test_one_click_rejects_http_redirect(monkeypatch) -> None:
-    class RedirectingOpener:
-        def __init__(self, handler) -> None:
-            self.handler = handler
-
-        def open(self, request, timeout):
-            self.handler.redirect_request(
-                request,
-                None,
-                302,
-                "Found",
-                {},
-                "http://unsafe.test/unsubscribe",
-            )
-            raise AssertionError("redirect should have been refused")
-
-    monkeypatch.setattr(
-        unsubscribe.urllib.request,
-        "build_opener",
-        lambda handler: RedirectingOpener(handler),
-    )
+def test_one_click_rejects_http_redirect() -> None:
+    handler = public_https.HttpsOnlyRedirectHandler()
 
     with pytest.raises(urllib.error.HTTPError, match="non-HTTPS"):
-        unsubscribe.one_click("https://example.test/unsubscribe", 7)
+        handler.redirect_request(
+            urllib.request.Request("https://example.test/unsubscribe"),
+            None,
+            302,
+            "Found",
+            {},
+            "http://unsafe.test/unsubscribe",
+        )
 
 
 def test_one_click_rejects_embedded_credentials_before_request(monkeypatch) -> None:
     called = False
 
-    def build_opener(_handler):
+    def build_opener():
         nonlocal called
         called = True
         raise AssertionError("request must not be built")
 
-    monkeypatch.setattr(unsubscribe.urllib.request, "build_opener", build_opener)
+    monkeypatch.setattr(unsubscribe, "build_opener", build_opener)
 
     with pytest.raises(ValueError, match="credentials"):
         unsubscribe.one_click("https://user:pass@example.test/unsubscribe", 7)
@@ -190,19 +182,23 @@ def test_run_dry_run_does_not_contact_target(monkeypatch) -> None:
     }
 
 
+def target(name: str) -> unsubscribe.UnsubscribeTarget:
+    return unsubscribe.UnsubscribeTarget("one-click", f"https://{name}/u", name)
+
+
 def test_run_batch_defers_remainder_after_wall_clock_budget(monkeypatch) -> None:
     times = iter([0.0, 0.1, 2.0])
     monkeypatch.setattr(unsubscribe.time, "monotonic", lambda: next(times))
     monkeypatch.setattr(
         unsubscribe,
-        "run",
+        "perform",
         lambda *_args, **_kwargs: {"status": "unsubscribed"},
     )
 
     done, errors, deferred = unsubscribe.run_batch(
         object(),
         ["one", "two"],
-        {},
+        {"one": target("one"), "two": target("two")},
         budget=1.0,
         per_call=0.1,
     )
@@ -213,17 +209,17 @@ def test_run_batch_defers_remainder_after_wall_clock_budget(monkeypatch) -> None
 def test_run_batch_continues_after_endpoint_error(monkeypatch) -> None:
     monkeypatch.setattr(unsubscribe.time, "monotonic", lambda: 0.0)
 
-    def run(_client, message_id, **_kwargs):
-        if message_id == "bad":
+    def perform(_client, chosen, **_kwargs):
+        if chosen.destination == "bad":
             raise RuntimeError("endpoint failed")
         return {"status": "unsubscribed"}
 
-    monkeypatch.setattr(unsubscribe, "run", run)
+    monkeypatch.setattr(unsubscribe, "perform", perform)
 
     done, errors, deferred = unsubscribe.run_batch(
         object(),
         ["bad", "good"],
-        {},
+        {"bad": target("bad"), "good": target("good")},
         budget=1.0,
         per_call=0.1,
     )
@@ -231,3 +227,42 @@ def test_run_batch_continues_after_endpoint_error(monkeypatch) -> None:
     assert done == 1
     assert errors == ["unsubscribe bad: endpoint failed"]
     assert deferred == []
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "mailto:one@example.test,two@example.test",
+        "mailto:one@example.test%2Ctwo@example.test",
+        "mailto:one@example.test%3Btwo@example.test",
+        "mailto:Name%20%3Cone@example.test%3E",
+        "mailto:?subject=bye",
+        "mailto:one@example.test?cc=two@example.test",
+        "mailto:one@example.test?bcc=two@example.test",
+        "mailto:one@example.test?to=two@example.test",
+        "mailto:one@example.test?%63c=two@example.test",
+        "mailto:one@example.test?in-reply-to=x",
+        "mailto:one@example.test?subject=a&subject=b",
+        "mailto:one@example.test?subject=a%0D%0ABcc:%20two@example.test",
+        "mailto:one@example.test?subject=a%E2%80%A8b",
+        "mailto:one@example.test?subject=%3D%3Futf-8%3Fq%3Fhidden%3F%3D",
+        "mailto:one@example.test?subject=" + "s" * 201,
+        "mailto:one@example.test?body=" + "b" * 1001,
+        "mailto:one@example.test?body=a%00b",
+        "mailto:one@example.test?body=%FF",
+    ],
+)
+def test_mailto_message_refuses_unsafe_targets(uri) -> None:
+    with pytest.raises(ValueError):
+        unsubscribe.mailto_message(uri)
+
+
+def test_mailto_message_keeps_a_legitimate_token_subject_exactly() -> None:
+    token = "unsubscribe+AbC+9f8e7d6c5b4a" + "x" * 120
+    raw = unsubscribe.mailto_message(
+        f"mailto:leave+{token[:20]}@lists.example.test?subject={token}"
+    )
+    parsed = message_from_bytes(base64.urlsafe_b64decode(raw), policy=default)
+
+    assert parsed["To"] == f"leave+{token[:20]}@lists.example.test"
+    assert parsed["Subject"] == token

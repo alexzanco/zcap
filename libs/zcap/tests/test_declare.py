@@ -369,8 +369,9 @@ def test_missing_examples_are_derived_from_required_domain_options() -> None:
         """Create one thing."""
         return {"name": name}
 
+    # A hidden-input command never advertises --dry-run.
     assert declaration.commands()[0].examples == (
-        "fixture things create --name NAME --dry-run --json",
+        "fixture things create --name NAME --json",
     )
 
 

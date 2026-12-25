@@ -30,6 +30,7 @@ _TEMPLATES = {
     "SKILL.md.template": "skill/SKILL.md",
     "SETUP.md.template": "SETUP.md",
     "config.example.yaml.template": "config.example.yaml",
+    "LICENSE.template": "LICENSE",
 }
 
 
@@ -278,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     print("  review tests/agent_context.snapshot.json before committing")
     print("  complete the generated SETUP.md and skill/SKILL.md stubs")
+    print("  name the copyright holder in LICENSE, or choose another license")
     print("  see docs/AUTHORING.md for the authoring contract")
     return 0
 

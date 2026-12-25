@@ -699,3 +699,44 @@ def test_authorize_url_rejects_symlinked_state_parent_before_oauth(
 
     assert oauth_calls == []
     assert list(outside.iterdir()) == []
+
+
+def test_mailto_preview_shows_recipient_subject_and_body(boundary_fakes) -> None:
+    service, _mutation_calls, _one_click_calls = boundary_fakes
+    headers = service.users().messages().metadata["bulk"]["payload"]["headers"]
+    headers[:] = [
+        {
+            "name": "List-Unsubscribe",
+            "value": "<mailto:leave@lists.example.test"
+            "?subject=token-123&body=remove%20me>",
+        }
+    ]
+
+    result = operations.build_registry(
+        CapabilityConfiguration("default", config())
+    ).invoke(
+        "mail.unsubscribe",
+        raw_args={"account": "personal", "message_id": "bulk"},
+        config_name="default",
+        dry_run=True,
+        confirmation_id=None,
+    )
+
+    preview = result["result"]["planned"]
+    assert "leave@lists.example.test" in preview
+    assert '"token-123"' in preview
+    assert '"remove me"' in preview
+
+
+def test_one_click_preview_names_the_host(boundary_fakes) -> None:
+    result = operations.build_registry(
+        CapabilityConfiguration("default", config())
+    ).invoke(
+        "mail.unsubscribe",
+        raw_args={"account": "personal", "message_id": "bulk"},
+        config_name="default",
+        dry_run=True,
+        confirmation_id=None,
+    )
+
+    assert "POST to host example.test" in result["result"]["planned"]

@@ -98,7 +98,7 @@
         }
       ],
       "examples": [
-        "taskctl accounts authorize-exchange --name NAME --dry-run --json"
+        "taskctl accounts authorize-exchange --name NAME --json"
       ],
       "returns": {
         "type": "object"

@@ -79,39 +79,19 @@ def _prepare_unsubscribe(
 ) -> PreparedOperation:
     account = _account(config, args.account)
     adapter = unsubscribe.GmailAdapter(gmail_client.build_service(account.credentials))
-    message = adapter.get_message(
-        args.message_id,
-        ["List-Unsubscribe", "List-Unsubscribe-Post"],
-    )
-    headers = unsubscribe.header_map(message)
-    targets = unsubscribe.unsubscribe_targets(headers.get("list-unsubscribe", ""))
-    one_click_enabled = (
-        headers.get("list-unsubscribe-post", "").strip().lower()
-        == "list-unsubscribe=one-click"
-    )
-    https_targets = [target for target in targets if target.startswith("https://")]
-    mailto_targets = [target for target in targets if target.startswith("mailto:")]
-    if one_click_enabled and https_targets:
-        method, target = "one-click", https_targets[0]
-    elif mailto_targets:
-        method, target = "mailto", mailto_targets[0]
-    elif https_targets:
-        method, target = "manual", https_targets[0]
+    selected = unsubscribe.message_target(adapter, args.message_id)
+    method, target = selected.method, selected.uri
+    preview = f"would attempt {method} unsubscribe for message {args.message_id}"
+    if method == "mailto":
+        preview += f": {unsubscribe.parse_mailto(target).describe()}"
     else:
-        raise ValueError("message has no supported List-Unsubscribe target")
+        verb = "POST to" if method == "one-click" else "open it yourself on"
+        preview += f": {verb} host {selected.destination}"
 
     def execute(_context: ExecutionContext) -> OperationOutcome:
         timeout = args.timeout or account.unsubscribe_timeout_seconds
-        if method == "one-click":
-            unsubscribe.one_click(target, timeout)
-        elif method == "mailto":
-            adapter.send_raw(unsubscribe.mailto_message(target))
-        result = {
-            "status": "manual-needed" if method == "manual" else "unsubscribed",
-            "method": method,
-        }
-        if method == "manual":
-            result["url"] = target
+        result = unsubscribe.perform(adapter, selected, timeout=timeout)
+        result["method"] = method
         return OperationOutcome(
             result,
             status="partial" if method == "manual" else "ok",
@@ -119,7 +99,7 @@ def _prepare_unsubscribe(
         )
 
     return PreparedOperation(
-        preview=(f"would attempt {method} unsubscribe for message {args.message_id}"),
+        preview=preview,
         fingerprint={
             "message_id": args.message_id,
             "method": method,

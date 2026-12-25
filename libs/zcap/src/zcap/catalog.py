@@ -32,7 +32,7 @@ CATALOG: tuple[CatalogEntry, ...] = (
     CatalogEntry(
         "taskctl", "Audited, confirmation-bound Google Tasks management", "Google"
     ),
-    CatalogEntry("wactl", "Read-only WhatsApp access", "WhatsApp"),
+    CatalogEntry("wactl", "Experimental read-only WhatsApp access", "WhatsApp"),
 )
 
 

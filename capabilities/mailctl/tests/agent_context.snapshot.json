@@ -98,7 +98,7 @@
         }
       ],
       "examples": [
-        "mailctl accounts authorize-exchange --name NAME --dry-run --json"
+        "mailctl accounts authorize-exchange --name NAME --json"
       ],
       "returns": null,
       "traits": {

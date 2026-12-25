@@ -105,8 +105,11 @@ conversation, and never say "dry run," "confirm flag," or name the CLI or its
 flags — those are mechanics, not something the human should have to parse.
 Translate the plan's substance into plain language instead: how many messages
 per mailbox, what happens to each (labeled, archived, trashed, unsubscribed,
-sender blocked), and anything in `needs_your_attention`. Do not claim anything
-has changed yet. Ask a plain yes/no question before proceeding.
+sender blocked), and anything in `needs_your_attention`. Name every unsubscribe
+destination in `unsubscribe_to` (who gets an email, which host is contacted).
+Destinations counted in `unsubscribe_skipped_not_listed` or
+`unsubscribe_refused` are not unsubscribed; say so. Do not claim anything has
+changed yet. Ask a plain yes/no question before proceeding.
 
 Retain the returned confirmation ID internally. After an explicit human decision, repeat
 the exact same invocation with that ID:

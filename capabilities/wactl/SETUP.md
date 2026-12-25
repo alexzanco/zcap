@@ -1,12 +1,20 @@
-# wactl setup
+# wactl setup (experimental)
 
-Install the workspace, then check local readiness:
+> **Experimental. Read this before you use it.** `wactl` automates WhatsApp Web
+> and is not an official WhatsApp client. WhatsApp's terms restrict automated
+> access, and your account can be banned. Use only your own account. It is
+> read-only and cannot send messages.
+
+Install the capability, then check local readiness:
 
 ```bash
-uv sync --all-packages
-uv run wactl doctor --json
-uv run wactl setup
+uv tool install zcap-wactl
+wactl doctor --json
+wactl setup
 ```
+
+To install from a [repository checkout](https://github.com/alexzanco/zcap) instead,
+run `uv tool install .` in `capabilities/wactl`.
 
 Setup installs Playwright Chromium if needed, asks the human to choose the intended
 capability configuration and account name, and renders a WhatsApp login QR in the
@@ -30,9 +38,20 @@ wactl chats list --account operator --unread-only --json
 wactl messages fetch --account operator --chat "Anna" --limit 20 --json
 ```
 
+## Personal data
+
+Chats contain other people's personal data. `wactl` keeps on your machine a
+logged-in browser profile (which holds synced messages) and, in its state
+directory (`~/.local/state/wactl`), the audit log and large results, which include
+message text. Whatever your agent reads is sent to the model provider it uses.
+You are responsible for having a lawful basis for that, for the provider's terms
+and for deleting data you no longer need.
+
+## Agent-runtime integration
+
 For agent-runtime integration, make `wactl` available on the runtime's executable
-path and install `skill/SKILL.md` through its documented skill mechanism. Have the
+path and install [`skill/SKILL.md`](https://github.com/alexzanco/zcap/blob/main/capabilities/wactl/skill/SKILL.md) through its documented skill mechanism. Have the
 agent invoke only declared read operations. Keep setup human-run: the QR is a session
 credential and must not be forwarded in envelopes, logs, or chat.
-See the [configuration and deployment guide](../../docs/configuration-and-deployment.md)
+See the [configuration and deployment guide](https://github.com/alexzanco/zcap/blob/main/docs/configuration-and-deployment.md)
 for named configuration selection and isolated agent-profile roots.

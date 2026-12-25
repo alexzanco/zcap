@@ -1,30 +1,55 @@
 """Safe unsubscribe using trusted List-Unsubscribe headers only.
 
-Message bodies are never inspected. One-click requests require HTTPS, including
-across redirects, and callers must never use this module for suspected spam
-because contacting the endpoint confirms that the mailbox is live.
+Message bodies are never inspected. One-click requests require HTTPS to a public
+host, including across redirects, and callers must never use this module for
+suspected spam because contacting the endpoint confirms that the mailbox is live.
 """
 
 from __future__ import annotations
 
 import base64
+import json
+import re
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 from email.message import EmailMessage
+
+from mailctl.public_https import UnsubscribeRefused, build_opener, parse_https_url
+
+MAX_ADDRESS_LENGTH = 254
+MAX_SUBJECT_LENGTH = 200
+MAX_BODY_LENGTH = 1000
+
+_ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_ADDRESS = re.compile(rf"{_ATOM}(?:\.{_ATOM})*@(?:{_LABEL}\.)+{_LABEL}")
+
+
+@dataclass(frozen=True)
+class MailtoTarget:
+    """The complete, validated message a mailto target asks to have sent."""
+
+    recipient: str
+    subject: str
+    body: str
+
+    def describe(self) -> str:
+        return (
+            f"send an email to {self.recipient} with subject "
+            f"{json.dumps(self.subject, ensure_ascii=False)} and body "
+            f"{json.dumps(self.body, ensure_ascii=False)}"
+        )
 
 
 class GmailAdapter:
     """Drive unsubscribe through an authenticated Gmail API service."""
 
-    def __init__(self, service, cache: dict | None = None) -> None:
+    def __init__(self, service) -> None:
         self.service = service
-        self.cache = cache or {}
 
     def get_message(self, message_id: str, headers: list[str]) -> dict:
-        if message_id in self.cache:
-            return self.cache[message_id]
         return (
             self.service.users()
             .messages()
@@ -49,9 +74,9 @@ class GmailAdapter:
 class BatchUnsubscriber:
     """Execute bounded unsubscribe work against one Gmail client."""
 
-    def __init__(self, gmail, cache: dict[str, dict]) -> None:
+    def __init__(self, gmail, targets: dict[str, UnsubscribeTarget]) -> None:
         self.service = gmail.service
-        self.cache = cache
+        self.targets = targets
 
     def run_batch(
         self,
@@ -63,25 +88,10 @@ class BatchUnsubscriber:
         return run_batch(
             self.service,
             ids,
-            self.cache,
+            self.targets,
             budget=budget,
             per_call=per_call,
         )
-
-
-class HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Refuse unsubscribe redirects that leave HTTPS."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if urllib.parse.urlsplit(newurl).scheme.lower() != "https":
-            raise urllib.error.HTTPError(
-                newurl,
-                code,
-                "refusing non-HTTPS unsubscribe redirect",
-                headers,
-                fp,
-            )
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def header_map(message: dict) -> dict[str, str]:
@@ -100,7 +110,11 @@ def unsubscribe_targets(value: str) -> list[str]:
         candidate = part.strip()
         if candidate.startswith("<") and candidate.endswith(">"):
             candidate = candidate[1:-1].strip()
-        if urllib.parse.urlsplit(candidate).scheme.lower() in {"https", "mailto"}:
+        try:
+            scheme = urllib.parse.urlsplit(candidate).scheme.lower()
+        except ValueError:
+            continue  # one sender's malformed URI must not stop a whole triage run
+        if scheme in {"https", "mailto"}:
             targets.append(candidate)
     return targets
 
@@ -108,11 +122,7 @@ def unsubscribe_targets(value: str) -> list[str]:
 def one_click(url: str, timeout: float) -> None:
     """Perform an RFC 8058 one-click POST without leaving HTTPS."""
     data = b"List-Unsubscribe=One-Click"
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme.lower() != "https" or not parsed.hostname:
-        raise ValueError("one-click unsubscribe URL must be HTTPS")
-    if parsed.username is not None or parsed.password is not None:
-        raise ValueError("one-click unsubscribe URL must not contain credentials")
+    parse_https_url(url)
     request = urllib.request.Request(
         url,
         data=data,
@@ -123,24 +133,130 @@ def one_click(url: str, timeout: float) -> None:
             "User-Agent": "mailctl/1.0",
         },
     )
-    opener = urllib.request.build_opener(HttpsOnlyRedirectHandler())
-    with opener.open(request, timeout=timeout):
+    with build_opener().open(request, timeout=timeout):
         pass
+
+
+def _decode(value: str) -> str:
+    try:
+        return urllib.parse.unquote(value, errors="strict")
+    except UnicodeDecodeError as error:
+        raise UnsubscribeRefused("mailto target is not valid UTF-8") from error
+
+
+def parse_mailto(uri: str) -> MailtoTarget:
+    """Parse an RFC 6068 target, accepting only one recipient, subject and body.
+
+    The header is written by the sender, so everything is percent-decoded first
+    and checked afterwards. ``+`` is literal in mailto URIs.
+    """
+    scheme, _, rest = uri.partition(":")
+    if scheme.lower() != "mailto" or "#" in rest:
+        raise UnsubscribeRefused("invalid mailto target")
+    path, _, query = rest.partition("?")
+    recipient = _decode(path)
+    if "," in recipient or ";" in recipient:
+        raise UnsubscribeRefused("mailto target must name exactly one recipient")
+    if (
+        len(recipient) > MAX_ADDRESS_LENGTH
+        or "=?" in recipient
+        or _ADDRESS.fullmatch(recipient) is None
+    ):
+        raise UnsubscribeRefused("invalid mailto recipient")
+
+    fields: dict[str, str] = {}
+    for item in query.split("&"):
+        if not item:
+            continue
+        name, _, value = item.partition("=")
+        name = _decode(name).lower()
+        if name not in {"subject", "body"} or name in fields:
+            raise UnsubscribeRefused(
+                "mailto target may set only one subject and one body"
+            )
+        fields[name] = _decode(value)
+
+    subject = fields.get("subject", "unsubscribe")
+    # "=?" starts a MIME encoded word, which would be shown to the recipient as
+    # different text from the one previewed here.
+    if (
+        len(subject) > MAX_SUBJECT_LENGTH
+        or not subject.isprintable()
+        or "=?" in subject
+    ):
+        raise UnsubscribeRefused(
+            f"mailto subject must be one line of at most {MAX_SUBJECT_LENGTH} "
+            "characters"
+        )
+    body = fields.get("body", "unsubscribe")
+    if len(body) > MAX_BODY_LENGTH or not all(
+        char.isprintable() or char in "\r\n\t" for char in body
+    ):
+        raise UnsubscribeRefused(
+            f"mailto body must be plain text of at most {MAX_BODY_LENGTH} characters"
+        )
+    return MailtoTarget(recipient, subject, body)
 
 
 def mailto_message(uri: str) -> str:
     """Build a Gmail API raw message for an RFC 2369 mailto target."""
-    parsed = urllib.parse.urlsplit(uri)
-    recipient = urllib.parse.unquote(parsed.path)
-    query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-    if not recipient or "\r" in recipient or "\n" in recipient:
-        raise ValueError("invalid mailto recipient")
-
+    target = parse_mailto(uri)
     message = EmailMessage()
-    message["To"] = recipient
-    message["Subject"] = query.get("subject", ["unsubscribe"])[0]
-    message.set_content(query.get("body", ["unsubscribe"])[0])
+    message["To"] = target.recipient
+    message["Subject"] = target.subject
+    message.set_content(target.body)
     return base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+
+
+@dataclass(frozen=True)
+class UnsubscribeTarget:
+    """The one method and URI chosen from a message's unsubscribe headers."""
+
+    method: str  # "one-click", "mailto" or "manual"
+    uri: str
+    destination: str  # recipient for mailto, host otherwise
+
+
+def select_target(headers: dict[str, str]) -> UnsubscribeTarget:
+    """Choose a method from case-normalized headers and validate its destination."""
+    targets = unsubscribe_targets(headers.get("list-unsubscribe", ""))
+    one_click_enabled = (
+        headers.get("list-unsubscribe-post", "").strip().lower()
+        == "list-unsubscribe=one-click"
+    )
+    https_targets = [target for target in targets if target.startswith("https://")]
+    mailto_targets = [target for target in targets if target.startswith("mailto:")]
+    if one_click_enabled and https_targets:
+        method, uri = "one-click", https_targets[0]
+    elif mailto_targets:
+        uri = mailto_targets[0]
+        return UnsubscribeTarget("mailto", uri, parse_mailto(uri).recipient)
+    elif https_targets:
+        method, uri = "manual", https_targets[0]
+    else:
+        raise ValueError("message has no supported List-Unsubscribe target")
+    host, _port = parse_https_url(uri)
+    return UnsubscribeTarget(method, uri, host)
+
+
+def message_target(client, message_id: str) -> UnsubscribeTarget:
+    """Read one message's unsubscribe headers and choose its target."""
+    message = client.get_message(
+        message_id,
+        ["List-Unsubscribe", "List-Unsubscribe-Post"],
+    )
+    return select_target(header_map(message))
+
+
+def perform(client, target: UnsubscribeTarget, *, timeout: float = 15) -> dict:
+    """Act on exactly one already chosen target."""
+    if target.method == "manual":
+        return {"status": "manual-needed", "url": target.uri}
+    if target.method == "one-click":
+        one_click(target.uri, timeout)
+    else:
+        client.send_raw(mailto_message(target.uri))
+    return {"status": "unsubscribed", "method": target.method}
 
 
 def run(
@@ -151,48 +267,25 @@ def run(
     timeout: float = 15,
 ) -> dict:
     """Attempt one supported unsubscribe method for a message."""
-    message = client.get_message(
-        message_id,
-        ["List-Unsubscribe", "List-Unsubscribe-Post"],
-    )
-    headers = header_map(message)
-    targets = unsubscribe_targets(headers.get("list-unsubscribe", ""))
-    one_click_enabled = (
-        headers.get("list-unsubscribe-post", "").strip().lower()
-        == "list-unsubscribe=one-click"
-    )
-    https_targets = [target for target in targets if target.startswith("https://")]
-    mailto_targets = [target for target in targets if target.startswith("mailto:")]
-
-    if one_click_enabled and https_targets:
-        if not dry_run:
-            one_click(https_targets[0], timeout)
-        return {
-            "status": "would-unsubscribe" if dry_run else "unsubscribed",
-            "method": "one-click",
-        }
-    if mailto_targets:
-        if not dry_run:
-            client.send_raw(mailto_message(mailto_targets[0]))
-        return {
-            "status": "would-unsubscribe" if dry_run else "unsubscribed",
-            "method": "mailto",
-        }
-    if https_targets:
-        return {"status": "manual-needed", "url": https_targets[0]}
-    raise ValueError("message has no supported List-Unsubscribe target")
+    target = message_target(client, message_id)
+    if dry_run and target.method != "manual":
+        return {"status": "would-unsubscribe", "method": target.method}
+    return perform(client, target, timeout=timeout)
 
 
 def run_batch(
     service,
     ids: list[str],
-    cache: dict,
+    targets: dict[str, UnsubscribeTarget],
     *,
     budget: float,
     per_call: float,
 ) -> tuple[int, list[str], list[str]]:
-    """Best-effort unsubscribe within a strict wall-clock budget."""
-    adapter = GmailAdapter(service, cache)
+    """Best-effort unsubscribe within a strict wall-clock budget.
+
+    Acts only on the confirmed ``targets``; message headers are not read again.
+    """
+    adapter = GmailAdapter(service)
     done: int = 0
     errors: list[str] = []
     deferred: list[str] = []
@@ -202,7 +295,10 @@ def run_batch(
             deferred = ids[index:]
             break
         try:
-            result = run(adapter, message_id, dry_run=False, timeout=per_call)
+            target = targets.get(message_id)
+            if target is None:
+                raise UnsubscribeRefused("refused: no acceptable destination")
+            result = perform(adapter, target, timeout=per_call)
             if result.get("status") == "unsubscribed":
                 done += 1
         except Exception as error:

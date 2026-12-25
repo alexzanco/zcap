@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
@@ -64,9 +65,12 @@ class UnsubscribePort(Protocol):
 
 GmailFactory = Callable[[GwsCredentials], GmailPort]
 UnsubscribeFactory = Callable[
-    [GmailPort, dict[str, dict]],
+    [GmailPort, dict[str, unsubscribe.UnsubscribeTarget]],
     UnsubscribePort,
 ]
+
+# Keeps the whole confirmation envelope within zcap's inline limit.
+_MAX_PREVIEW_BYTES = 3000
 
 
 @dataclass(frozen=True)
@@ -85,9 +89,9 @@ class PreparedTriageRun:
 
 def _default_unsubscribe_factory(
     gmail: GmailPort,
-    messages: dict[str, dict],
+    targets: dict[str, unsubscribe.UnsubscribeTarget],
 ) -> UnsubscribePort:
-    return unsubscribe.BatchUnsubscriber(gmail, messages)
+    return unsubscribe.BatchUnsubscriber(gmail, targets)
 
 
 class TriageRun:
@@ -220,15 +224,34 @@ class TriageRun:
             unfetchable_ids=unfetchable,
             message_states=message_states,
         )
-        unsubscriber = self.unsubscribe_factory(gmail, messages)
+        targets: dict[str, unsubscribe.UnsubscribeTarget] = {}
+        for message_id in plan.unsubscribe_ids:
+            try:
+                targets[message_id] = unsubscribe.select_target(
+                    unsubscribe.header_map(messages[message_id])
+                )
+            except ValueError:
+                continue  # counted as refused; execution reports it
+        preview, unlisted = self._preview(plan, targets)
+        # Only a destination named in the preview is ever contacted.
+        confirmed = {
+            key: value for key, value in targets.items() if key not in unlisted
+        }
+        unsubscriber = self.unsubscribe_factory(gmail, confirmed)
         return PreparedTriageRun(
             plan=plan,
-            preview=self._preview(plan),
+            preview=preview,
             fingerprint={
                 "messages": [
                     state.model_dump(mode="json") for state in plan.message_states
                 ],
                 "unfetchable": sorted(plan.unfetchable_ids),
+                "unsubscribe": {
+                    message_id: hashlib.sha256(
+                        f"{target.method} {target.uri}".encode()
+                    ).hexdigest()
+                    for message_id, target in sorted(targets.items())
+                },
             },
             _execute=lambda context: self._execute(
                 plan,
@@ -236,6 +259,7 @@ class TriageRun:
                 gmail,
                 unsubscriber,
                 context,
+                unlisted,
             ),
         )
 
@@ -267,9 +291,13 @@ class TriageRun:
         return unique
 
     @staticmethod
-    def _preview(plan: TriagePlan) -> str:
+    def _preview(
+        plan: TriagePlan,
+        targets: Mapping[str, unsubscribe.UnsubscribeTarget],
+    ) -> tuple[str, set[str]]:
+        """Return the preview and the message IDs whose destination did not fit."""
         counts = Counter(record.category for record in plan.records)
-        summary = {
+        summary: dict[str, Any] = {
             "account": plan.account,
             "counts": dict(sorted(counts.items())),
             "actions": {
@@ -279,7 +307,30 @@ class TriageRun:
                 "unsubscribe": len(plan.unsubscribe_ids),
             },
         }
-        return "would apply: " + json.dumps(summary, sort_keys=True)
+
+        def render() -> str:
+            return "would apply: " + json.dumps(summary, sort_keys=True)
+
+        if not plan.unsubscribe_ids:
+            return render(), set()
+
+        groups: dict[str, list[str]] = defaultdict(list)
+        for message_id, target in targets.items():
+            groups[f"{target.method} {target.destination}"].append(message_id)
+        listed: list[str] = []
+        unlisted: set[str] = set()
+        summary["unsubscribe_to"] = listed
+        summary["unsubscribe_refused"] = len(plan.unsubscribe_ids) - len(targets)
+        summary["unsubscribe_skipped_not_listed"] = len(targets)
+        # Mail is sent in the user's name, so those destinations are listed first.
+        for name in sorted(groups, key=lambda item: (item[:6] != "mailto", item)):
+            listed.append(name)
+            # Measured as it will sit inside the JSON envelope, escapes included.
+            if len(json.dumps(render()).encode()) > _MAX_PREVIEW_BYTES:
+                listed.pop()
+                unlisted.update(groups[name])
+        summary["unsubscribe_skipped_not_listed"] = len(unlisted)
+        return render(), unlisted
 
     @staticmethod
     def _stage(
@@ -309,6 +360,7 @@ class TriageRun:
         gmail: GmailPort,
         unsubscriber: UnsubscribePort,
         context: ExecutionContext,
+        unlisted: set[str],
     ) -> OperationOutcome:
         errors = [
             f"could not read message {message_id}"
@@ -371,9 +423,10 @@ class TriageRun:
             failed=block_failed,
         )
 
+        listed_ids = [item for item in plan.unsubscribe_ids if item not in unlisted]
         try:
             unsubscribed, unsubscribe_errors, deferred = unsubscriber.run_batch(
-                plan.unsubscribe_ids,
+                listed_ids,
                 budget=account.unsubscribe_budget_seconds,
                 per_call=account.unsubscribe_timeout_seconds,
             )
@@ -381,8 +434,11 @@ class TriageRun:
         except Exception as error:
             unsubscribed = 0
             unsubscribe_errors = [f"unsubscribe stage failed: {error}"]
-            unsubscribe_failed = len(plan.unsubscribe_ids)
+            unsubscribe_failed = len(listed_ids)
             deferred = []
+        deferred = deferred + [
+            item for item in plan.unsubscribe_ids if item in unlisted
+        ]
         errors.extend(unsubscribe_errors)
         self._stage(
             context,

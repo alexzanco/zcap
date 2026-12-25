@@ -5,9 +5,12 @@
 Install the capability and ensure the `gws` vendor binary is available on PATH:
 
 ```bash
-uv tool install .
+uv tool install zcap-taskctl
 taskctl doctor
 ```
+
+To install from a [repository checkout](https://github.com/alexzanco/zcap) instead,
+run `uv tool install .` in `capabilities/taskctl`.
 
 The distribution is named `zcap-taskctl`; the command stays `taskctl`. If
 `uv tool list` still shows a tool named `taskctl` (installed before the
@@ -60,9 +63,9 @@ taskctl doctor
 
 ## Agent-runtime integration
 
-Install `skill/SKILL.md` using the agent runtime's documented skill mechanism and
+Install [`skill/SKILL.md`](https://github.com/alexzanco/zcap/blob/main/capabilities/taskctl/skill/SKILL.md) using the agent runtime's documented skill mechanism and
 make `taskctl` available on its executable path. Use operator ownership or a
 read-only mount when the skill must not be writable by the agent process. This
 setup procedure remains local and human-run.
-See the [configuration and deployment guide](../../docs/configuration-and-deployment.md)
+See the [configuration and deployment guide](https://github.com/alexzanco/zcap/blob/main/docs/configuration-and-deployment.md)
 for named configuration selection and separate agent-profile roots.
