@@ -149,11 +149,12 @@ def leads_update(args: UpdateLeadArgs, pipeline: ClickUpWorkspace):
 
 @clickupctl.read(
     examples=("clickupctl comments list --task-id TASK_ID --json",),
+    paginated=True,
     audit=_read_audit,
     returns=CommentPage,
 )
 def comments_list(args: CommentsListArgs, pipeline: ClickUpWorkspace):
-    """List comments for one ClickUp task, including a lead task."""
+    """List one task's comments, newest first, including a lead task."""
     return pipeline.list_comments(args)
 
 

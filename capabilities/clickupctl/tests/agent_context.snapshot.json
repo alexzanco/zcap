@@ -211,7 +211,7 @@
         "list"
       ],
       "operation": "comments.list",
-      "description": "List comments for one ClickUp task, including a lead task.",
+      "description": "List one task's comments, newest first, including a lead task.",
       "flags": [
         {
           "name": "--config",
@@ -219,6 +219,16 @@
           "required": false,
           "default": "default",
           "description": "Capability configuration."
+        },
+        {
+          "name": "--cursor",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "type": "string"
+          }
         },
         {
           "name": "--deliver",
@@ -326,7 +336,7 @@
       },
       "traits": {
         "returns_data": true,
-        "paginated": false,
+        "paginated": true,
         "consequential": false,
         "mode": "read",
         "requires_confirmation": false
@@ -893,8 +903,19 @@
         "additionalProperties": false,
         "description": "Backup-only raw ClickUp task/comment mappings; all other results are bounded.",
         "properties": {
+          "comments_complete": {
+            "default": true,
+            "description": "False when some older comments are missing from the export.",
+            "type": "boolean"
+          },
           "date": {
             "type": "string"
+          },
+          "incomplete_comment_task_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "lead_count": {
             "minimum": 0,
