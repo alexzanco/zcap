@@ -13,7 +13,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from email.message import EmailMessage
 
 from mailctl.public_https import UnsubscribeRefused, build_opener, parse_https_url
@@ -84,7 +84,7 @@ class BatchUnsubscriber:
         *,
         budget: float,
         per_call: float,
-    ) -> tuple[int, list[str], list[str]]:
+    ) -> tuple[int, int, list[str], list[str]]:
         return run_batch(
             self.service,
             ids,
@@ -239,6 +239,15 @@ def select_target(headers: dict[str, str]) -> UnsubscribeTarget:
     return UnsubscribeTarget(method, uri, host)
 
 
+def plain_request(target: UnsubscribeTarget) -> UnsubscribeTarget:
+    """Drop the sender's subject and body from a mailto target.
+
+    The result sends "unsubscribe" as both, to the same single recipient.
+    """
+    recipient = urllib.parse.quote(target.destination, safe="@")
+    return replace(target, uri=f"mailto:{recipient}")
+
+
 def message_target(client, message_id: str) -> UnsubscribeTarget:
     """Read one message's unsubscribe headers and choose its target."""
     message = client.get_message(
@@ -256,6 +265,8 @@ def perform(client, target: UnsubscribeTarget, *, timeout: float = 15) -> dict:
         one_click(target.uri, timeout)
     else:
         client.send_raw(mailto_message(target.uri))
+        # A request by mail only: whether the list acts on it is unknown.
+        return {"status": "sent", "method": target.method}
     return {"status": "unsubscribed", "method": target.method}
 
 
@@ -280,13 +291,15 @@ def run_batch(
     *,
     budget: float,
     per_call: float,
-) -> tuple[int, list[str], list[str]]:
+) -> tuple[int, int, list[str], list[str]]:
     """Best-effort unsubscribe within a strict wall-clock budget.
 
     Acts only on the confirmed ``targets``; message headers are not read again.
+    Returns one-click successes, emails sent, errors and deferred message IDs.
     """
     adapter = GmailAdapter(service)
     done: int = 0
+    sent: int = 0
     errors: list[str] = []
     deferred: list[str] = []
     started = time.monotonic()
@@ -301,6 +314,8 @@ def run_batch(
             result = perform(adapter, target, timeout=per_call)
             if result.get("status") == "unsubscribed":
                 done += 1
+            elif result.get("status") == "sent":
+                sent += 1
         except Exception as error:
             errors.append(f"unsubscribe {message_id}: {error}")
-    return done, errors, deferred
+    return done, sent, errors, deferred

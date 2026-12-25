@@ -60,7 +60,7 @@ class UnsubscribePort(Protocol):
         *,
         budget: float,
         per_call: float,
-    ) -> tuple[int, list[str], list[str]]: ...
+    ) -> tuple[int, int, list[str], list[str]]: ...
 
 
 GmailFactory = Callable[[GwsCredentials], GmailPort]
@@ -70,7 +70,7 @@ UnsubscribeFactory = Callable[
 ]
 
 # Keeps the whole confirmation envelope within zcap's inline limit.
-_MAX_PREVIEW_BYTES = 3000
+MAX_PREVIEW_BYTES = 3000
 
 
 @dataclass(frozen=True)
@@ -150,7 +150,6 @@ class TriageRun:
         grouped: dict[tuple[str, tuple[str, ...]], list[str]] = defaultdict(list)
         trash_ids: list[str] = []
         unsubscribe_ids: list[str] = []
-        blocked_senders: list[str] = []
         records: list[ResolvedDecision] = []
         message_states: list[MessageState] = []
 
@@ -195,7 +194,6 @@ class TriageRun:
                 trash_ids.append(decision.id)
                 actions.append("trash")
             elif resolved.category == "spam-ish":
-                blocked_senders.append(summary.sender)
                 trash_ids.append(decision.id)
                 actions.extend(["block-sender", "trash"])
             records.append(resolved.model_copy(update={"actions": actions}))
@@ -207,6 +205,22 @@ class TriageRun:
                 )
             )
 
+        spam: dict[str, list[str]] = defaultdict(list)
+        for record in records:
+            if record.category == "spam-ish":
+                spam[record.sender].append(record.id)
+        # Senders whose mail is all in the trash already were most likely handled
+        # by an earlier run, so a rerun lists the others first.
+        blocked_senders = sorted(
+            spam,
+            key=lambda sender: (
+                all(
+                    "TRASH" in (messages[item].get("labelIds") or [])
+                    for item in spam[sender]
+                ),
+                sender,
+            ),
+        )
         plan = TriagePlan(
             account=request.account,
             records=records,
@@ -220,19 +234,48 @@ class TriageRun:
             ],
             trash_ids=trash_ids,
             unsubscribe_ids=unsubscribe_ids,
-            blocked_senders=sorted(set(blocked_senders)),
+            blocked_senders=blocked_senders,
             unfetchable_ids=unfetchable,
             message_states=message_states,
         )
         targets: dict[str, unsubscribe.UnsubscribeTarget] = {}
         for message_id in plan.unsubscribe_ids:
             try:
-                targets[message_id] = unsubscribe.select_target(
+                target = unsubscribe.select_target(
                     unsubscribe.header_map(messages[message_id])
                 )
             except ValueError:
                 continue  # counted as refused; execution reports it
-        preview, unlisted = self._preview(plan, targets)
+            if target.method == "mailto":
+                target = unsubscribe.plain_request(target)
+            targets[message_id] = target
+        preview, unlisted, listed_senders = self._preview(plan, targets)
+        # Only a sender named in the preview is blocked. The messages of the
+        # others are left untouched, so that another run finds them again.
+        block_deferred = [
+            message_id
+            for sender, ids in spam.items()
+            if sender not in listed_senders
+            for message_id in ids
+        ]
+        held = set(block_deferred)
+        plan = plan.model_copy(
+            update={
+                "blocked_senders": listed_senders,
+                "trash_ids": [item for item in plan.trash_ids if item not in held],
+                "records": [
+                    record.model_copy(
+                        update={
+                            "actions": [],
+                            "notes": [*record.notes, "sender block deferred"],
+                        }
+                    )
+                    if record.id in held
+                    else record
+                    for record in plan.records
+                ],
+            }
+        )
         # Only a destination named in the preview is ever contacted.
         confirmed = {
             key: value for key, value in targets.items() if key not in unlisted
@@ -260,6 +303,8 @@ class TriageRun:
                 unsubscriber,
                 context,
                 unlisted,
+                block_deferred,
+                len(spam) - len(listed_senders),
             ),
         )
 
@@ -294,8 +339,9 @@ class TriageRun:
     def _preview(
         plan: TriagePlan,
         targets: Mapping[str, unsubscribe.UnsubscribeTarget],
-    ) -> tuple[str, set[str]]:
-        """Return the preview and the message IDs whose destination did not fit."""
+    ) -> tuple[str, set[str], list[str]]:
+        """Return the preview, the message IDs whose destination did not fit and
+        the senders to block, which are those that did."""
         counts = Counter(record.category for record in plan.records)
         summary: dict[str, Any] = {
             "account": plan.account,
@@ -311,26 +357,53 @@ class TriageRun:
         def render() -> str:
             return "would apply: " + json.dumps(summary, sort_keys=True)
 
-        if not plan.unsubscribe_ids:
-            return render(), set()
+        def fits(limit: int) -> bool:
+            # Measured as it will sit inside the JSON envelope, escapes included.
+            return len(json.dumps(render()).encode()) <= limit
 
         groups: dict[str, list[str]] = defaultdict(list)
         for message_id, target in targets.items():
             groups[f"{target.method} {target.destination}"].append(message_id)
         listed: list[str] = []
         unlisted: set[str] = set()
-        summary["unsubscribe_to"] = listed
-        summary["unsubscribe_refused"] = len(plan.unsubscribe_ids) - len(targets)
-        summary["unsubscribe_skipped_not_listed"] = len(targets)
+        if plan.unsubscribe_ids:
+            summary["unsubscribe_to"] = listed
+            summary["unsubscribe_refused"] = len(plan.unsubscribe_ids) - len(targets)
+            summary["unsubscribe_skipped_not_listed"] = len(targets)
+            if any(target.method == "mailto" for target in targets.values()):
+                summary["mailto_sends"] = (
+                    'subject "unsubscribe", body "unsubscribe", '
+                    "to each mailto recipient"
+                )
+
+        senders: list[str] = []
+        if plan.blocked_senders:
+            summary["block_senders"] = senders
+            summary["block_deferred_senders"] = len(plan.blocked_senders)
+            # Half the room stays free for unsubscribe destinations.
+            limit = MAX_PREVIEW_BYTES // 2 if targets else MAX_PREVIEW_BYTES
+            for sender in plan.blocked_senders:
+                senders.append(sender)
+                if not fits(limit):
+                    senders.pop()
+                    break
+            deferred = len(plan.blocked_senders) - len(senders)
+            summary["block_deferred_senders"] = deferred
+            summary["actions"]["block-sender"] = len(senders)
+            summary["actions"]["trash"] -= sum(
+                record.category == "spam-ish" and record.sender not in senders
+                for record in plan.records
+            )
+
         # Mail is sent in the user's name, so those destinations are listed first.
         for name in sorted(groups, key=lambda item: (item[:6] != "mailto", item)):
             listed.append(name)
-            # Measured as it will sit inside the JSON envelope, escapes included.
-            if len(json.dumps(render()).encode()) > _MAX_PREVIEW_BYTES:
+            if not fits(MAX_PREVIEW_BYTES):
                 listed.pop()
                 unlisted.update(groups[name])
-        summary["unsubscribe_skipped_not_listed"] = len(unlisted)
-        return render(), unlisted
+        if plan.unsubscribe_ids:
+            summary["unsubscribe_skipped_not_listed"] = len(unlisted)
+        return render(), unlisted, senders
 
     @staticmethod
     def _stage(
@@ -361,6 +434,8 @@ class TriageRun:
         unsubscriber: UnsubscribePort,
         context: ExecutionContext,
         unlisted: set[str],
+        block_deferred: list[str],
+        deferred_senders: int,
     ) -> OperationOutcome:
         errors = [
             f"could not read message {message_id}"
@@ -419,20 +494,22 @@ class TriageRun:
         self._stage(
             context,
             "block",
-            attempted=len(plan.blocked_senders),
+            attempted=len(plan.blocked_senders) + deferred_senders,
             failed=block_failed,
+            deferred=deferred_senders,
+            succeeded=len(plan.blocked_senders) - block_failed,
         )
 
         listed_ids = [item for item in plan.unsubscribe_ids if item not in unlisted]
         try:
-            unsubscribed, unsubscribe_errors, deferred = unsubscriber.run_batch(
+            unsubscribed, sent, unsubscribe_errors, deferred = unsubscriber.run_batch(
                 listed_ids,
                 budget=account.unsubscribe_budget_seconds,
                 per_call=account.unsubscribe_timeout_seconds,
             )
             unsubscribe_failed = len(unsubscribe_errors)
         except Exception as error:
-            unsubscribed = 0
+            unsubscribed = sent = 0
             unsubscribe_errors = [f"unsubscribe stage failed: {error}"]
             unsubscribe_failed = len(listed_ids)
             deferred = []
@@ -446,7 +523,7 @@ class TriageRun:
             attempted=len(plan.unsubscribe_ids),
             failed=unsubscribe_failed,
             deferred=len(deferred),
-            succeeded=unsubscribed,
+            succeeded=unsubscribed + sent,
         )
 
         counts = Counter(record.category for record in plan.records)
@@ -456,12 +533,15 @@ class TriageRun:
             if record.category
             in {"action-needed", "unknown", "protected", "out-of-scope", "missing"}
         ][:40]
-        status = "partial" if errors or deferred else "ok"
+        status = "partial" if errors or deferred or block_deferred else "ok"
         result = TriageResult(
             account=plan.account,
             processed=len(plan.records),
             counts=dict(sorted(counts.items())),
             unsubscribed=unsubscribed,
+            unsubscribe_requests_sent=sent,
+            block_requested=plan.blocked_senders,
+            block_deferred=block_deferred,
             needs_your_attention=attention,
             errors=errors,
             unsubscribe_deferred=deferred,
@@ -474,6 +554,7 @@ class TriageRun:
                 "processed": len(plan.records),
                 "error_count": len(errors),
                 "deferred_count": len(deferred),
+                "block_deferred_count": len(block_deferred),
             },
         )
 

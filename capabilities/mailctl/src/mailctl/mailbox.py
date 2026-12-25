@@ -27,7 +27,7 @@ from mailctl.models import (
     StrictModel,
     TriageRequest,
 )
-from mailctl.triage_run import TriageRun
+from mailctl.triage_run import MAX_PREVIEW_BYTES, TriageRun
 
 GwsReadMethod = Literal["messages.get", "threads.get", "labels.list"]
 
@@ -83,7 +83,16 @@ def _prepare_unsubscribe(
     method, target = selected.method, selected.uri
     preview = f"would attempt {method} unsubscribe for message {args.message_id}"
     if method == "mailto":
-        preview += f": {unsubscribe.parse_mailto(target).describe()}"
+        full = f"{preview}: {unsubscribe.parse_mailto(target).describe()}"
+        # A longer preview would leave the envelope and be approved unread.
+        if len(json.dumps(full).encode()) > MAX_PREVIEW_BYTES:
+            selected = unsubscribe.plain_request(selected)
+            target = selected.uri
+            full = (
+                f"{preview}: {unsubscribe.parse_mailto(target).describe()}"
+                " (the sender's subject and body are too long to show)"
+            )
+        preview = full
     else:
         verb = "POST to" if method == "one-click" else "open it yourself on"
         preview += f": {verb} host {selected.destination}"

@@ -108,7 +108,11 @@ per mailbox, what happens to each (labeled, archived, trashed, unsubscribed,
 sender blocked), and anything in `needs_your_attention`. Name every unsubscribe
 destination in `unsubscribe_to` (who gets an email, which host is contacted).
 Destinations counted in `unsubscribe_skipped_not_listed` or
-`unsubscribe_refused` are not unsubscribed; say so. Do not claim anything has
+`unsubscribe_refused` are not unsubscribed; say so. A `mailto` destination gets
+an email with subject and body "unsubscribe", as `mailto_sends` states. Name
+every address in `block_senders`: all future mail from it goes to the trash.
+`block_deferred_senders` counts senders that did not fit; they are not blocked
+and their messages stay where they are. Do not claim anything has
 changed yet. Ask a plain yes/no question before proceeding.
 
 Retain the returned confirmation ID internally. After an explicit human decision, repeat
@@ -135,6 +139,12 @@ decision; preserving that judgment is the skill's responsibility.
 Report category counts, `needs_your_attention`, every error, and any
 `unsubscribe_deferred` IDs. Mailbox mutations precede unsubscribe attempts, so
 deferred unsubscribe IDs may already be out of the inbox.
+
+`unsubscribe_requests_sent` counts emails sent to mailing lists. Say the request
+was sent, not that the user is unsubscribed: a list that needs its own subject or
+body text ignores it. `block_requested` lists the addresses a filter was
+requested for (failures are in `errors`). When `block_deferred` is not empty,
+preview those message IDs again with their decisions and ask again.
 
 ```bash
 mailctl mail digest --account work --hours 24 --json

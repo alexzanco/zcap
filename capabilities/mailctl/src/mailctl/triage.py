@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 
 from mailctl import unsubscribe
 from mailctl.config import MailAccount
@@ -32,6 +32,14 @@ LABEL_FOR = {
     "protected": "Action",
 }
 ARCHIVES = {"fyi", "newsletter-wanted"}
+DESTRUCTIVE = {"bulk-unwanted", "spam-ish"}
+
+# Stricter than RFC 5322: a sender address becomes a Gmail search expression in a
+# block filter, so it must hold no operator, wildcard, quote or space.
+_SENDER = re.compile(
+    r"[a-z0-9_+=-]+(?:\.[a-z0-9_+=-]+)*"
+    r"@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]"
+)
 
 
 def headers_of(message: dict) -> dict[str, str]:
@@ -41,6 +49,29 @@ def headers_of(message: dict) -> dict[str, str]:
         for header in message.get("payload", {}).get("headers", [])
         if header.get("name")
     }
+
+
+def sender_of(message: dict) -> str:
+    """Return the one plain From address of a message, or "" when unknown."""
+    values = [
+        header.get("value", "")
+        for header in message.get("payload", {}).get("headers", [])
+        if header.get("name", "").lower() == "from"
+    ]
+    if len(values) != 1 or not values[0].isprintable():
+        return ""
+    addresses = getaddresses(values)
+    if len(addresses) != 1:
+        return ""
+    address = addresses[0][1]
+    # Checked before lowercasing, which folds some non-ASCII letters into ASCII.
+    if len(address) > 254 or not address.isascii():
+        return ""
+    address = address.lower()
+    # "-" first negates a Gmail search term.
+    if address.startswith("-") or not _SENDER.fullmatch(address):
+        return ""
+    return address
 
 
 def sender_matches(sender: str, entries: list[str]) -> bool:
@@ -83,7 +114,9 @@ def rule_for(config: MailAccount, sender: str, subject: str) -> str | None:
 def summarize(message: dict, config: MailAccount) -> MessageSummary:
     """Build the bounded per-message input used for classification."""
     values = headers_of(message)
-    sender = parseaddr(values.get("from", ""))[1].strip().lower()
+    sender = sender_of(message)
+    # Lists and rules that protect mail also match an address too unusual to block.
+    claimed = sender or parseaddr(values.get("from", ""))[1].strip().lower()
     subject = values.get("subject", "")
     targets = unsubscribe.unsubscribe_targets(values.get("list-unsubscribe", ""))
     one_click = (
@@ -104,9 +137,9 @@ def summarize(message: dict, config: MailAccount) -> MessageSummary:
             and any(target.startswith("https://") for target in targets),
             mailto=any(target.startswith("mailto:") for target in targets),
         ),
-        protected=sender_matches(sender, config.allowlist_senders),
-        keep=sender_matches(sender, config.keep_senders),
-        rule_category=rule_for(config, sender, subject),
+        protected=sender_matches(claimed, config.allowlist_senders),
+        keep=sender_matches(claimed, config.keep_senders),
+        rule_category=rule_for(config, claimed, subject),
     )
 
 
@@ -152,19 +185,21 @@ def resolve(
             "protected",
             ["sender is allowlisted — mailbox action refused"],
         )
+    category: ResolvedCategory = requested
+    notes: list[str] = []
     if summary.rule_category and summary.rule_category != requested:
-        return result(
-            summary.rule_category,
-            [f"config rule overrode {requested}"],
-        )
-    if summary.keep and requested in {"bulk-unwanted", "spam-ish"}:
-        return result(
-            "newsletter-wanted",
-            [f"keep_senders overrode {requested}"],
-        )
-    if requested in {"bulk-unwanted", "spam-ish"} and not summary.sender:
+        category = summary.rule_category
+        notes = [f"config rule overrode {requested}"]
+    elif summary.keep and requested in DESTRUCTIVE:
+        category = "newsletter-wanted"
+        notes = [f"keep_senders overrode {requested}"]
+    if category in DESTRUCTIVE and not summary.sender:
         return result(
             "unknown",
-            ["destructive action refused: sender unknown"],
+            notes
+            + [
+                "destructive action refused: sender unknown "
+                "(From is not one plain email address)"
+            ],
         )
-    return result(requested)
+    return result(category, notes)
