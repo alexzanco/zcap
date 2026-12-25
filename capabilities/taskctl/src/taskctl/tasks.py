@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from datetime import datetime
+from os.path import commonprefix
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,27 @@ from taskctl.results import (
 
 GwsRunner = Callable[..., Any]
 NOTES_LIMIT = 1000
+PREVIEW_VALUE_LIMIT = 300
+
+
+def _bounded(text: str, start: int = 0) -> str:
+    """At most PREVIEW_VALUE_LIMIT characters of `text`, with every cut marked."""
+    kept = text[start : start + PREVIEW_VALUE_LIMIT]
+    rest = len(text) - start - len(kept)
+    return (
+        (f"[cut: {start} characters]" if start else "")
+        + kept
+        + (f"[cut: {rest} more characters]" if rest > 0 else "")
+    )
+
+
+def _bounded_change(old: str | None, new: str) -> tuple[str | None, str]:
+    """Bound an old and a new value so that their first difference stays visible."""
+    if old is None:
+        return None, _bounded(new)
+    common = len(commonprefix([old, new]))
+    start = common - 50 if common > PREVIEW_VALUE_LIMIT - 100 else 0
+    return _bounded(old, start), _bounded(new, start)
 
 
 class GoogleTasks:
@@ -209,7 +231,8 @@ class GoogleTasks:
             "maxResults": args.limit,
             **({"pageToken": args.cursor} if args.cursor else {}),
             "showCompleted": args.show_completed,
-            "showHidden": False,
+            # Google hides tasks completed in its own apps once the list is cleared.
+            "showHidden": args.show_completed,
             "showDeleted": False,
             "showAssigned": args.show_assigned,
         }
@@ -467,7 +490,7 @@ class GoogleTasks:
             "tasklist_id": tasklist_id,
             "task_id": args.task_id,
             "current": {
-                "title": preview_state.title,
+                "title": _bounded(rendered.title),
                 "status": preview_state.status,
                 "due": (preview_state.due.isoformat() if preview_state.due else None),
                 "parent": preview_state.parent,
@@ -490,6 +513,19 @@ class GoogleTasks:
             value = getattr(args, field)
             body[field] = render_due(value) if field == "due" else value
         preview["requested_fields"] = sorted(requested)
+        stored = {
+            "title": current.title,
+            "notes": stored_notes or None,
+            "due": current.due.isoformat() if current.due else None,
+            "status": current.status,
+        }
+        preview["changes"] = {}
+        for field in sorted(requested):
+            value = getattr(args, field)
+            old, new = _bounded_change(
+                stored[field], value.isoformat() if field == "due" else value
+            )
+            preview["changes"][field] = {"old": old, "new": new}
         if args.notes is not None and len(args.notes) < len(stored_notes):
             preview["warning"] = (
                 "the new notes are shorter than the stored notes "
@@ -525,6 +561,12 @@ class GoogleTasks:
 
     def prepare_move(self, args: MoveTaskArgs) -> PreparedOperation:
         tasklist_id, current, preview, _ = self._prepare_current(args, "move task")
+        destination = args.destination_tasklist_id or tasklist_id
+        # Google moves a task to the top level when `parent` is omitted, so the
+        # current parent is sent again. It does not exist in another list.
+        parent = args.parent_task_id
+        if parent is None and not args.top_level and destination == tasklist_id:
+            parent = current.parent
         params = {
             "tasklist": tasklist_id,
             "task": args.task_id,
@@ -533,15 +575,28 @@ class GoogleTasks:
                 if args.destination_tasklist_id
                 else {}
             ),
-            **({"parent": args.parent_task_id} if args.parent_task_id else {}),
+            **({"parent": parent} if parent else {}),
             **({"previous": args.previous_task_id} if args.previous_task_id else {}),
         }
         preview["movement"] = {
             "destination_tasklist_id": args.destination_tasklist_id,
-            "parent_task_id": args.parent_task_id,
+            "parent_task_id": parent,
             "previous_task_id": args.previous_task_id,
-            "first": args.first,
-            "top_level": args.top_level,
+            # An omitted `previous` puts the task first among its siblings.
+            "first": args.previous_task_id is None,
+            "top_level": parent is None,
+        }
+        preview["changes"] = {
+            "tasklist": {"old": tasklist_id, "new": destination},
+            "parent": {"old": current.parent, "new": parent},
+            "position": {
+                "old": current.position,
+                "new": (
+                    f"after task {args.previous_task_id}"
+                    if args.previous_task_id
+                    else "first among its siblings"
+                ),
+            },
         }
 
         def execute(_context) -> OperationOutcome:
@@ -549,7 +604,6 @@ class GoogleTasks:
                 args.account,
                 ["tasks", "tasks", "move", "--params", json.dumps(params)],
             )
-            destination = args.destination_tasklist_id or tasklist_id
             rendered = self._task(raw, account=args.account, tasklist_id=destination)
             return OperationOutcome(
                 TaskMutationResult(

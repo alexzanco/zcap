@@ -11,6 +11,26 @@ distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
+### Fixed
+- zcap-calctl: creating with the request ID of a deleted event is an
+  `idempotency_conflict` instead of a success for an event that is not on the
+  calendar (REV2-R5-007).
+- zcap-calctl (breaking): `availability get` fails with `vendor_error` when
+  Google cannot read a calendar or leaves it out of the response. It used to
+  report that calendar as free (REV2-R5-008).
+- zcap-calctl (breaking): the update preview names the account and calendar and
+  shows old and new title, start, end, place and description; the delete preview
+  names the account and calendar. Long values are cut and marked (REV2-R5-009).
+- zcap-taskctl (breaking): the update preview has `changes`, with the old and new
+  value of every requested field. Long values, including the current title, are
+  cut and marked (REV2-R5-011).
+- zcap-taskctl: `tasks list --show-completed` includes tasks completed in
+  Google's own apps (REV2-R5-013).
+- zcap-taskctl (breaking): `tasks move` within one list keeps the current parent
+  unless `--top-level` or `--parent-task-id` is given. The preview has `changes`
+  (list, parent, position), and `movement` shows what will be sent rather than
+  the flags typed (REV2-R5-014).
+
 ## zcap-python 0.7.2 / zcap-mailctl 0.6.0 / zcap-calctl 0.5.0 / zcap-taskctl 0.5.0 / zcap-clickupctl 0.3.0 / zcap-wactl 0.3.0 — 2026-12-25
 
 ### Security

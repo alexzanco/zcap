@@ -7,6 +7,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from os.path import commonprefix
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,27 @@ from calctl.results import (
 
 GwsRunner = Callable[..., Any]
 DESCRIPTION_LIMIT = 1000
+PREVIEW_VALUE_LIMIT = 300
+
+
+def _bounded(text: str, start: int = 0) -> str:
+    """At most PREVIEW_VALUE_LIMIT characters of `text`, with every cut marked."""
+    kept = text[start : start + PREVIEW_VALUE_LIMIT]
+    rest = len(text) - start - len(kept)
+    return (
+        (f"[cut: {start} characters]" if start else "")
+        + kept
+        + (f"[cut: {rest} more characters]" if rest > 0 else "")
+    )
+
+
+def _bounded_change(old: str | None, new: str) -> tuple[str | None, str]:
+    """Bound an old and a new value so that their first difference stays visible."""
+    if old is None:
+        return None, _bounded(new)
+    common = len(commonprefix([old, new]))
+    start = common - 50 if common > PREVIEW_VALUE_LIMIT - 100 else 0
+    return _bounded(old, start), _bounded(new, start)
 
 
 def _moment(value: dict) -> date | datetime:
@@ -54,6 +76,42 @@ def _moment(value: dict) -> date | datetime:
     if "dateTime" in value:
         return datetime.fromisoformat(value["dateTime"])
     return date.fromisoformat(value["date"])
+
+
+def _shown(value: str | None) -> str:
+    return "(none)" if value is None else repr(value)
+
+
+def _boundary(value: dict) -> str | None:
+    if value.get("date"):
+        return f"{value['date']}, all day"
+    return value.get("dateTime")
+
+
+def _field_changes(event: dict, args: UpdateEventArgs) -> str:
+    """`old -> new` for every text and time field the update sends."""
+    changes = (
+        ("title", event.get("summary"), args.summary),
+        (
+            "start",
+            _boundary(event.get("start") or {}),
+            render_datetime(args.start) if args.start else None,
+        ),
+        (
+            "end",
+            _boundary(event.get("end") or {}),
+            render_datetime(args.end) if args.end else None,
+        ),
+        ("place", event.get("location"), args.location),
+        ("description", event.get("description"), args.description),
+    )
+    rendered = ""
+    for label, old, new in changes:
+        if new is None:
+            continue
+        old, new = _bounded_change(old, new)
+        rendered += f"; {label}: {_shown(old)} -> {_shown(new)}"
+    return rendered
 
 
 def _same_content(existing: dict, requested: dict) -> bool:
@@ -403,18 +461,35 @@ class CalendarEvents:
         try:
             requested = self.calendar_ids(args.account, args.calendar_ids)
             vendor_calendars = raw.get("calendars") or {}
-            calendars = [
-                CalendarBusyResult(
-                    calendar_id=calendar_id,
-                    busy=[
-                        BusyPeriod.model_validate(item)
-                        for item in (
-                            vendor_calendars.get(calendar_id, {}).get("busy") or []
-                        )
-                    ],
+            groups = raw.get("groups") or {}
+            unreadable = []
+            calendars = []
+            for calendar_id in requested:
+                entry = vendor_calendars.get(calendar_id)
+                errors = (entry or groups.get(calendar_id) or {}).get("errors")
+                if errors or entry is None:
+                    reasons = ", ".join(
+                        str(item.get("reason")) for item in errors or []
+                    )
+                    unreadable.append(
+                        f"{calendar_id} ({reasons or 'missing from the response'})"
+                    )
+                    continue
+                calendars.append(
+                    CalendarBusyResult(
+                        calendar_id=calendar_id,
+                        busy=[
+                            BusyPeriod.model_validate(item)
+                            for item in entry.get("busy") or []
+                        ],
+                    )
                 )
-                for calendar_id in requested
-            ]
+            if unreadable:
+                raise VendorError(
+                    "Google Calendar could not read these calendars, so their "
+                    f"availability is unknown: {_bounded('; '.join(unreadable))}. "
+                    "Check the IDs and sharing with calctl calendars list."
+                )
             return FreeBusyResult(
                 account=args.account, total=len(calendars), calendars=calendars
             ).model_dump(mode="json")
@@ -511,6 +586,14 @@ class CalendarEvents:
                         json.dumps({"calendarId": calendar_id, "eventId": event_id}),
                     ],
                 )
+                if raw.get("status") == "cancelled":
+                    raise ConfigError(
+                        "request ID names an event that was deleted; nothing was "
+                        "created and the calendar does not show it",
+                        code="idempotency_conflict",
+                        suggestion="choose a new request ID to create the event again",
+                        help_command="calctl events create --help",
+                    )
                 reminder_conflict = False
                 if "reminders" in body:
                     current_reminders = self._normalize_reminders(raw.get("reminders"))
@@ -616,9 +699,10 @@ class CalendarEvents:
         )
         if "date" in preview_state.start:
             rendered_start += ", all day"
-        summary = preview_state.summary or "(untitled)"
+        summary = _bounded(preview_state.summary or "(untitled)")
         preview = (
-            f"would {verb} event {summary!r} ({rendered_start}) — "
+            f"would {verb} event {summary!r} ({rendered_start}) "
+            f"in calendar {calendar_id!r} of account {args.account!r} — "
             f"currently has {len(preview_state.attendees)} attendee(s)"
         )
         if series_master:
@@ -631,6 +715,7 @@ class CalendarEvents:
         else:
             preview += "; a single event (does not repeat)"
         if isinstance(args, UpdateEventArgs):
+            preview += _field_changes(event, args)
             requested_reminders = self._render_requested_reminders(args)
             if requested_reminders is not None:
                 proposed_reminders = self._normalize_reminders(requested_reminders)

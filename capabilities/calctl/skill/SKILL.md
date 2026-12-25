@@ -42,6 +42,11 @@ scheduling questions. Preserve the account and calendar ID shown in results.
 State the time window and timezone used when reporting availability.
 Follow `next_cursor` with `--cursor` whenever a list result is truncated.
 
+`availability get` fails when Google cannot read one of the calendars (a wrong
+ID or a calendar that is not shared). Its availability is then unknown: never
+report it as free. Check the ID with `calendars list`, and say which calendar
+could not be read.
+
 `events list` and `events agenda` return the individual occurrences of recurring
 events. An occurrence carries `recurring_event_id`, the id of its whole series.
 
@@ -95,6 +100,10 @@ Creating events with attendees is not supported yet. If the user asks to invite
 someone, say so plainly. Never create a solo event and then attempt to add
 attendees with `events update`; updates reject attendees too.
 
+If a create reports that the request ID names a deleted event, nothing was
+created. Tell the user, and use a new request ID only if they want the event
+again.
+
 ## Preview and confirm updates or deletion
 
 `events update` and `events delete` fetch the current event and return a
@@ -107,6 +116,10 @@ calctl events update --account personal --event-id "..." \
   --reminder-mode none --dry-run --json
 calctl events delete --account personal --event-id "..." --dry-run --json
 ```
+
+The preview names the account and calendar. An update preview shows each changed
+field as old -> new; pass these on to the user. A value marked `[cut: ...]` is
+longer than shown.
 
 For a recurring event, decide with the user whether the change is for one
 occurrence or the whole series. For one occurrence, use the occurrence's own id;
