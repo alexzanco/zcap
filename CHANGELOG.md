@@ -11,7 +11,7 @@ distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
-## zcap-python 0.7.2 / zcap-mailctl 0.6.0 / zcap-calctl 0.5.0 / zcap-taskctl 0.5.0 / zcap-clickupctl 0.3.0 / zcap-wactl 0.3.0 — UNRELEASED
+## zcap-python 0.7.2 / zcap-mailctl 0.6.0 / zcap-calctl 0.5.0 / zcap-taskctl 0.5.0 / zcap-clickupctl 0.3.0 / zcap-wactl 0.3.0 — 2026-12-25
 
 ### Security
 - zcap-python: a Google command could run with another account's cached access
