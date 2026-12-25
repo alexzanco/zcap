@@ -34,7 +34,8 @@ class TaskResult(ResultModel):
     tasklist_id: NonEmptyString
     id: NonEmptyString
     title: str = Field(max_length=1024)
-    notes: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=8192)
+    notes_truncated: bool = False
     status: Literal["needsAction", "completed"]
     due: date | None = None
     completed: str | None = None

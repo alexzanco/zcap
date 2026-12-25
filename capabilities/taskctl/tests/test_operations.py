@@ -275,3 +275,43 @@ def test_create_audit_excludes_title_and_notes(monkeypatch) -> None:
     raw = "".join(details)
     assert "SENTINEL" not in raw
     assert "AUDIT-1" in raw
+
+
+def test_cut_notes_are_marked_readable_in_full_and_guarded_on_update(
+    monkeypatch,
+) -> None:
+    full = "n" * 3000
+    monkeypatch.setattr(
+        tasks.gws,
+        "run_gws",
+        lambda args, *, config_dir: {
+            "id": "task-1",
+            "title": "Study",
+            "status": "needsAction",
+            "notes": full,
+        },
+    )
+    registry = taskctl.build_registry(
+        CapabilityConfiguration("default", configured())
+    )
+
+    def invoke(operation, **raw):
+        return registry.invoke(
+            operation,
+            raw_args={"account": "personal", "task_id": "task-1", **raw},
+            config_name="default",
+            dry_run=False,
+            confirmation_id=None,
+        )
+
+    cut = invoke("tasks.get")["result"]
+    assert cut["notes"] == full[:1000]
+    assert cut["notes_truncated"] is True
+    whole = invoke("tasks.get", full_notes=True)["result"]
+    assert whole["notes"] == full
+    assert whole["notes_truncated"] is False
+
+    shorter = invoke("tasks.update", notes=cut["notes"])["error"]["preview"]
+    assert "1000 vs 3000 characters" in shorter["warning"]
+    longer = invoke("tasks.update", notes=full + "x")["error"]["preview"]
+    assert "warning" not in longer
