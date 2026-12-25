@@ -65,6 +65,30 @@ _REVERSE_PRIORITIES = {str(value): key for key, value in _PRIORITIES.items()}
 _LIST_ID = re.compile(r"^\d+$")
 _MAX_SPACES = 50
 _MAX_FOLDERS_PER_SPACE = 100
+_MAX_COMMENT_PAGES = 200
+# "page" or "page:offset"; a plain page number is the older cursor form.
+_PAGE_CURSOR = re.compile(r"([0-9]{1,9})(?::([0-9]{1,9}))?")
+# "date_ms:comment_id" of the last comment already returned.
+_COMMENT_CURSOR = re.compile(r"([0-9]{1,20}):([A-Za-z0-9][A-Za-z0-9_-]{0,63})")
+
+
+def _page_position(cursor: str | None) -> tuple[int, int]:
+    match = _PAGE_CURSOR.fullmatch(cursor or "0")
+    if match is None:
+        raise ConfigError("cursor must be a next_cursor value from a previous call")
+    return int(match[1]), int(match[2] or 0)
+
+
+def _page_slice(
+    raw: dict[str, Any], rows: list[Any], page: int, offset: int, limit: int
+) -> tuple[list[Any], str | None]:
+    """Cut one result out of a provider page and name where the next one starts."""
+    end = offset + limit
+    if end < len(rows):
+        return rows[offset:end], f"{page}:{end}"
+    # Without a last_page flag, only an empty page proves the end.
+    more_pages = not raw.get("last_page", not rows)
+    return rows[offset:end], str(page + 1) if more_pages else None
 
 
 class ClickUpWorkspace:
@@ -356,9 +380,7 @@ class ClickUpWorkspace:
 
     def list_leads(self, args: LeadsListArgs) -> dict[str, Any]:
         _, list_id = self._resolve_list(args.list, "leads")
-        page = int(args.cursor or "0")
-        if page < 0:
-            raise ConfigError("cursor must be a non-negative page number")
+        page, offset = _page_position(args.cursor)
         raw = self._request(
             "GET",
             f"/list/{list_id}/task",
@@ -373,14 +395,14 @@ class ClickUpWorkspace:
         rows = raw.get("tasks") or []
         if not isinstance(rows, list):
             raise VendorError("ClickUp returned an invalid lead page")
-        leads = [self._lead(row) for row in rows[: args.limit]]
-        truncated = not bool(raw.get("last_page", True))
+        rows, next_cursor = _page_slice(raw, rows, page, offset, args.limit)
+        leads = [self._lead(row) for row in rows]
         return LeadPage(
             leads=leads,
             total=len(leads),
-            truncated=truncated,
-            next_cursor=str(page + 1) if truncated else None,
-            hint="repeat leads list with --cursor NEXT_CURSOR" if truncated else None,
+            truncated=next_cursor is not None,
+            next_cursor=next_cursor,
+            hint="repeat leads list with --cursor NEXT_CURSOR" if next_cursor else None,
         ).model_dump(mode="json")
 
     def get_lead(self, args: LeadGetArgs) -> dict[str, Any]:
@@ -388,18 +410,83 @@ class ClickUpWorkspace:
             lead=self._lead(self._request("GET", f"/task/{args.lead_id}"))
         ).model_dump(mode="json")
 
+    def _comment_rows(
+        self,
+        task_id: str,
+        *,
+        after: tuple[str, str] | None = None,
+        want: int | None = None,
+        pause: float = 0.0,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Read comments newest first, older than ``after`` (date_ms, comment id).
+
+        Stops at ``want`` rows or at the end. The flag is False when older
+        comments may exist but could not be read.
+        """
+        seen = {after[1]} if after else set()
+        rows: list[dict[str, Any]] = []
+        for _ in range(_MAX_COMMENT_PAGES):
+            raw = self._request(
+                "GET",
+                f"/task/{task_id}/comment",
+                params={"start": after[0], "start_id": after[1]} if after else None,
+            )
+            if pause:
+                self.sleep(pause)
+            page = raw.get("comments") or []
+            if not isinstance(page, list) or not all(
+                isinstance(row, dict) and row.get("id") is not None for row in page
+            ):
+                raise VendorError("ClickUp returned an invalid comment page")
+            fresh = 0
+            for row in page:
+                if str(row["id"]) not in seen:
+                    seen.add(str(row["id"]))
+                    rows.append(row)
+                    fresh += 1
+            if not fresh:
+                # Repeating anything but the reference comment means ClickUp did
+                # not move on to older ones.
+                return rows, all(after and str(row["id"]) == after[1] for row in page)
+            if want is not None and len(rows) >= want:
+                return rows, True
+            date = str(page[-1].get("date"))
+            if not date.isdigit():
+                return rows, False
+            after = (date, str(page[-1]["id"]))
+        return rows, False
+
     def list_comments(self, args: CommentsListArgs) -> dict[str, Any]:
-        raw = self._request("GET", f"/task/{args.task_id}/comment")
-        rows = raw.get("comments") or []
-        if not isinstance(rows, list):
-            raise VendorError("ClickUp returned an invalid comment page")
+        after = None
+        if args.cursor is not None:
+            match = _COMMENT_CURSOR.fullmatch(args.cursor)
+            if match is None:
+                raise ConfigError(
+                    "cursor must be a next_cursor value from a previous call"
+                )
+            after = (match[1], match[2])
+        rows, complete = self._comment_rows(
+            args.task_id, after=after, want=args.limit + 1
+        )
         comments = [self._comment(row) for row in rows[: args.limit]]
+        truncated = len(rows) > args.limit or not complete
+        next_cursor = None
+        if truncated and rows:
+            last = rows[: args.limit][-1]
+            candidate = f"{last.get('date')}:{last['id']}"
+            if len(rows) > args.limit and _COMMENT_CURSOR.fullmatch(candidate):
+                next_cursor = candidate
+        hint = None
+        if next_cursor:
+            hint = "repeat comments list with --cursor NEXT_CURSOR"
+        elif truncated:
+            hint = "older comments could not be read; open the task in ClickUp"
         return CommentPage(
             comments=comments,
             total=len(comments),
-            truncated=len(rows) > args.limit,
-            next_cursor=None,
-            hint=None,
+            truncated=truncated,
+            next_cursor=next_cursor,
+            hint=hint,
         ).model_dump(mode="json")
 
     def export(self, args: LeadsExportArgs | None = None) -> dict[str, Any]:
@@ -421,19 +508,24 @@ class ClickUpWorkspace:
             if not isinstance(rows, list):
                 raise VendorError("ClickUp returned an invalid lead export page")
             leads.extend(row for row in rows if isinstance(row, dict))
-            if raw.get("last_page", True) or not rows:
+            if raw.get("last_page", not rows) or not rows:
                 break
             page += 1
+        incomplete: list[str] = []
         for lead in leads:
-            lead["_comments"] = self._request(
-                "GET", f"/task/{lead.get('id')}/comment"
-            ).get("comments", [])
-            self.sleep(0.7)
+            lead["_comments"], complete = self._comment_rows(
+                str(lead.get("id")), pause=0.7
+            )
+            lead["_comments_complete"] = complete
+            if not complete:
+                incomplete.append(str(lead.get("id")))
         return PipelineExport(
             date=datetime.now(UTC).date().isoformat(),
             list_id=list_id,
             lead_count=len(leads),
             leads=leads,
+            comments_complete=not incomplete,
+            incomplete_comment_task_ids=incomplete,
         ).model_dump(mode="json")
 
     @staticmethod
@@ -572,9 +664,7 @@ class ClickUpWorkspace:
 
     def list_tasks(self, args: TasksListArgs) -> dict[str, Any]:
         alias, list_id = self._resolve_list(args.list, "tasks")
-        page = int(args.cursor or "0")
-        if page < 0:
-            raise ConfigError("cursor must be a non-negative page number")
+        page, offset = _page_position(args.cursor)
         raw = self._request(
             "GET",
             f"/list/{list_id}/task",
@@ -589,14 +679,14 @@ class ClickUpWorkspace:
         rows = raw.get("tasks") or []
         if not isinstance(rows, list):
             raise VendorError("ClickUp returned an invalid task page")
-        tasks = [self._task(row, alias) for row in rows[: args.limit]]
-        truncated = not bool(raw.get("last_page", True))
+        rows, next_cursor = _page_slice(raw, rows, page, offset, args.limit)
+        tasks = [self._task(row, alias) for row in rows]
         return TaskPage(
             tasks=tasks,
             total=len(tasks),
-            truncated=truncated,
-            next_cursor=str(page + 1) if truncated else None,
-            hint="repeat tasks list with --cursor NEXT_CURSOR" if truncated else None,
+            truncated=next_cursor is not None,
+            next_cursor=next_cursor,
+            hint="repeat tasks list with --cursor NEXT_CURSOR" if next_cursor else None,
         ).model_dump(mode="json")
 
     def get_task(self, args: TaskGetArgs) -> dict[str, Any]:
@@ -953,9 +1043,7 @@ class ClickUpWorkspace:
 
     # ------------------------------------------------------------ cross-list search
     def search_tasks(self, args: TasksSearchArgs) -> dict[str, Any]:
-        page = int(args.cursor or "0")
-        if page < 0:
-            raise ConfigError("cursor must be a non-negative page number")
+        page, offset = _page_position(args.cursor)
         list_ids = [self._resolve_list(ref, "tasks")[1] for ref in args.lists or []]
         include_closed = args.include_closed or args.done_after is not None
         params: dict[str, Any] = {
@@ -978,14 +1066,14 @@ class ClickUpWorkspace:
         rows = raw.get("tasks") or []
         if not isinstance(rows, list):
             raise VendorError("ClickUp returned an invalid task page")
-        tasks = [self._task(row) for row in rows[: args.limit]]
-        more_pages = not bool(raw.get("last_page", True))
+        rows, next_cursor = _page_slice(raw, rows, page, offset, args.limit)
+        tasks = [self._task(row) for row in rows]
         return TaskPage(
             tasks=tasks,
             total=len(tasks),
-            truncated=more_pages or len(rows) > args.limit,
-            next_cursor=str(page + 1) if more_pages else None,
+            truncated=next_cursor is not None,
+            next_cursor=next_cursor,
             hint="repeat tasks search with --cursor NEXT_CURSOR"
-            if more_pages
+            if next_cursor
             else None,
         ).model_dump(mode="json")

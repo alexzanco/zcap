@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from wactl.browser import ProfileLock, WaBrowser, profile_dir
+from wactl.browser import SEL, ProfileLock, WaBrowser, profile_dir
 from wactl.capability import _qr_path
 from wactl.config import WactlConfig
 from zcap.errors import ConfigError, VendorError, VendorUnavailable
@@ -126,3 +126,115 @@ def test_session_preserves_vendor_errors_raised_by_login_work(
         with browser._session("test"):
             raise VendorUnavailable("QR fallback has no canvas yet")
     assert str(raised.value) == "QR fallback has no canvas yet"
+
+
+class _Node:
+    def __init__(self, items=(), attrs=None, children=None, on_click=None) -> None:
+        self.items = list(items)
+        self.attrs = attrs or {}
+        self.children = children or {}
+        self.on_click = on_click
+
+    @property
+    def first(self):
+        return self.items[0] if self.items else self
+
+    def count(self):
+        return len(self.items)
+
+    def nth(self, index):
+        return self.items[index]
+
+    def get_attribute(self, name):
+        return self.attrs.get(name)
+
+    def inner_text(self):
+        return self.attrs.get("text", "")
+
+    def locator(self, selector):
+        return self.children.get(selector, _Node())
+
+    def click(self):
+        if self.on_click:
+            self.on_click()
+
+    def fill(self, _value):
+        pass
+
+
+class _ChatPage:
+    def __init__(self, *titles: str, header: str | None = None) -> None:
+        self.titles, self.header, self.opened = titles, header, []
+
+    def locator(self, selector):
+        if selector == SEL["search_box"]:
+            return _Node([_Node([_Node()])])
+        if selector == SEL["chat_row"]:
+            return _Node(
+                [
+                    _Node(
+                        children={
+                            SEL["row_title"]: _Node([_Node(attrs={"title": title})])
+                        },
+                        on_click=lambda t=title: self.opened.append(t),
+                    )
+                    for title in self.titles
+                ]
+            )
+        if selector == SEL["header_title"] and self.opened:
+            name = self.header or self.opened[-1]
+            return _Node([_Node([_Node()], attrs={"title": name})])
+        return _Node()
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+    def wait_for_selector(self, _selector, timeout):
+        pass
+
+
+def _browser() -> WaBrowser:
+    return WaBrowser(WactlConfig.for_onboarding(), config_name="default")
+
+
+@pytest.mark.parametrize(
+    ("query", "title"),
+    [
+        ("Anna", "Anna"),
+        ("  Anna   Petrova ", "Anna Petrova"),
+        ("Zoe\u0308", "Zo\u00eb"),
+    ],
+)
+def test_open_chat_opens_only_the_exact_title(query, title) -> None:
+    page = _ChatPage("Anna fan club (strangers)", title)
+    assert _browser()._open_chat(page, query) is True
+    assert page.opened == [title]
+
+
+@pytest.mark.parametrize(
+    ("titles", "code"),
+    [
+        (("Anna fan club (strangers)", "Anna Petrova"), "not_found"),
+        (("anna",), "not_found"),
+        ((), "not_found"),
+        (("Anna", "Anna "), "invalid_input"),
+    ],
+)
+def test_open_chat_opens_nothing_without_one_exact_match(titles, code) -> None:
+    page = _ChatPage(*titles)
+    with pytest.raises(VendorError, match="no chat was opened") as raised:
+        _browser()._open_chat(page, "Anna")
+    assert raised.value.code == code
+    assert page.opened == []
+    assert raised.value.valid_values == (list(titles) or None)
+
+
+def test_open_chat_refuses_a_different_header() -> None:
+    page = _ChatPage("Anna", header="Anna fan club (strangers)")
+    with pytest.raises(VendorError, match="no messages were read"):
+        _browser()._open_chat(page, "Anna")
+
+
+def test_number_check_never_searches_chat_titles() -> None:
+    with pytest.raises(ConfigError, match="phone number"):
+        _browser().check_number("test", "Anna")

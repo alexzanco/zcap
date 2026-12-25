@@ -27,7 +27,7 @@ def test_standalone_scaffold_omits_workspace_source(
         if path.is_file()
     }
     pyproject = generated["pyproject.toml"]
-    assert "zcap-python>=0.7.1,<1" in pyproject
+    assert "zcap-python>=0.7.2,<1" in pyproject
     assert "tool.uv.sources" not in pyproject
     assert "workspace = true" not in pyproject
     assert "uv sync --all-packages" in generated["SETUP.md"]
@@ -66,7 +66,7 @@ def test_scaffold_requires_zcap_python_never_bare_zcap(
 
     data = tomllib.loads((target / "pyproject.toml").read_text())
     requirements = _framework_requirements((target / "pyproject.toml").read_text())
-    assert requirements == ["zcap-python>=0.7.1,<1"]
+    assert requirements == ["zcap-python>=0.7.2,<1"]
     sources = data.get("tool", {}).get("uv", {}).get("sources", {})
     assert "zcap" not in sources
     if workspace_mode:

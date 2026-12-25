@@ -38,7 +38,12 @@ complete envelope at 4096 inline bytes and privately spills larger content.
 - `vendors/google_oauth.py` validates a private Desktop OAuth client file, persists
   protected one-shot PKCE/client state, and exchanges locally supplied redirects.
 - `vendors/gws.py` creates per-account private vendor shadow state and translates
-  allowlisted subprocess failures.
+  allowlisted subprocess failures. The directory is
+  `gws-accounts/<account>/<hash of OAuth client and refresh token>`, so a cached
+  access token never serves other credentials; directories unused for an hour are
+  deleted on a later call. Ambient `GOOGLE_WORKSPACE_CLI_*`,
+  `GOOGLE_APPLICATION_CREDENTIALS` and `.env` files do not reach `gws`.
+  Onboarding verifies new credentials in a temporary directory.
 
 ## Capability modules
 

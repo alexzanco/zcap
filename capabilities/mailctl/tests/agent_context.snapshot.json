@@ -557,6 +557,20 @@
             "minLength": 1,
             "type": "string"
           },
+          "block_deferred": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "block_requested": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "counts": {
             "additionalProperties": {
               "type": "integer"
@@ -660,6 +674,11 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unsubscribe_requests_sent": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
           },
           "unsubscribed": {
             "default": 0,
@@ -1538,6 +1557,7 @@
           "status": {
             "enum": [
               "unsubscribed",
+              "sent",
               "manual-needed"
             ],
             "type": "string"

@@ -7,7 +7,7 @@ packages = ["src/clickupctl"]
 
 [project]
 name = "zcap-clickupctl"
-version = "0.2.2"
+version = "0.3.0"
 description = "Audited, confirmation-bound ClickUp lead pipeline capability CLI"
 readme = "SETUP.md"
 license = "MIT"
@@ -23,7 +23,7 @@ classifiers = [
 dependencies = [
     "pydantic",
     "pyyaml",
-    "zcap-python>=0.7.1,<1",
+    "zcap-python>=0.7.2,<1",
 ]
 
 [project.urls]

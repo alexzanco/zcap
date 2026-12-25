@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -144,12 +145,14 @@ def register_google_onboarding(
             raw_code_or_url=args.raw_code_or_url,
             state_path=_oauth_state_path(declaration.capability, args.name),
         )
-        config_dir = (
-            gws.gws_config_dir(declaration.capability, args.name, credentials)
+        # Verify in a throwaway directory: until the identity is accepted, these
+        # credentials must not reach any account's directory or token cache.
+        with (
+            gws.gws_verification_dir(declaration.capability, credentials)
             if prepare_gws
-            else None
-        )
-        address = verify_identity(credentials, config_dir)
+            else nullcontext()
+        ) as config_dir:
+            address = verify_identity(credentials, config_dir)
         accounts: Any = getattr(selected, "accounts", None)
         if not isinstance(accounts, dict):
             raise TypeError("Google onboarding configuration requires accounts")

@@ -17,7 +17,7 @@ from zcap.runtime import (
     CapabilityRuntime,
     OnboardingMode,
 )
-from zcap.vendors import google_onboarding
+from zcap.vendors import google_onboarding, gws
 from zcap.vendors.google_onboarding import register_google_onboarding
 from zcap.vendors.gws import GwsCredentials
 
@@ -57,7 +57,7 @@ def _declaration(*, scope_override: bool = False, calls=None):
 
     def verify_identity(credentials, config_dir):
         if calls is not None:
-            calls.append(("verify", config_dir.name))
+            calls.append(("verify", config_dir.parent.name))
         return "owner@example.test"
 
     def merge_account(selected, name, credentials):
@@ -247,3 +247,78 @@ def test_exchange_rejects_duplicate_account_without_writing(
         )
 
     assert not (tmp_path / "config" / "fixture" / "default.yaml").exists()
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "duplicate", "verify-error"])
+def test_exchange_verifies_in_a_private_directory_that_is_removed(
+    tmp_path, monkeypatch, outcome
+) -> None:
+    monkeypatch.setenv("ZCAP_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("ZCAP_STATE_HOME", str(tmp_path / "state"))
+    existing = GwsCredentials(
+        client_id="old", client_secret="old-secret", refresh_token="old-refresh"
+    )
+    existing_dir = gws.gws_config_dir("fixture", "personal", existing)
+    (existing_dir / "token_cache.json").write_text("old-token")
+    accounts_dir = existing_dir.parent.parent
+
+    def snapshot() -> dict:
+        return {
+            str(path.relative_to(accounts_dir)): path.read_bytes()
+            for path in accounts_dir.rglob("*")
+            if path.is_file()
+        }
+
+    before = snapshot()
+    observed = {}
+
+    def verify_identity(credentials, config_dir):
+        observed.update(
+            directory=config_dir,
+            mode=config_dir.stat().st_mode & 0o777,
+            stored=json.loads((config_dir / "credentials.json").read_text()),
+        )
+        (config_dir / "token_cache.json").write_text("new-token")
+        if outcome == "verify-error":
+            raise ConfigError("identity not verified")
+        return "new@example.test"
+
+    monkeypatch.setattr(
+        google_onboarding.google_oauth,
+        "exchange_code",
+        lambda **_kwargs: GwsCredentials(
+            client_id="new", client_secret="new-secret", refresh_token="new-refresh"
+        ),
+    )
+    declaration = CapabilityDeclaration("fixture")
+    register_google_onboarding(
+        declaration,
+        scopes=("scope.one",),
+        verify_identity=verify_identity,
+        merge_account=_merge_account,
+        project_accounts=_project_accounts,
+    )
+    selected = Config(accounts={"personal": Account(credentials=existing)})
+
+    def exchange():
+        name = "personal" if outcome == "duplicate" else "work"
+        declaration.build_registry(
+            CapabilityConfiguration("default", selected)
+        ).invoke(
+            "accounts.authorize-exchange",
+            raw_args={"name": name, "raw_code_or_url": "code"},
+            config_name="default",
+            dry_run=False,
+            confirmation_id=None,
+        )
+
+    if outcome == "accepted":
+        exchange()
+    else:
+        with pytest.raises(ConfigError):
+            exchange()
+
+    assert observed["mode"] == 0o700
+    assert observed["stored"]["refresh_token"] == "new-refresh"
+    assert not observed["directory"].exists()
+    assert snapshot() == before

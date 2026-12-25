@@ -108,11 +108,15 @@ def test_replayed_create_returns_existing_and_conflicting_content_fails(
     monkeypatch,
 ) -> None:
     calls: list[list[str]] = []
+    # As Google answers: the calendar's zone added, the offset re-rendered and
+    # provider keys beside the requested ones.
     requested = {
         "id": "unused",
+        "kind": "calendar#event",
+        "status": "confirmed",
         "summary": "Study group",
-        "start": {"dateTime": "2026-07-23T18:00:00+02:00"},
-        "end": {"dateTime": "2026-07-23T19:00:00+02:00"},
+        "start": {"dateTime": "2026-07-23T16:00:00Z", "timeZone": "Europe/Berlin"},
+        "end": {"dateTime": "2026-07-23T19:00:00+02:00", "timeZone": "Europe/Berlin"},
     }
 
     def conflict_then_get(args, *, config_dir, timeout=30):
@@ -152,15 +156,23 @@ def test_replayed_create_returns_existing_and_conflicting_content_fails(
         ["calendar", "events", "get"],
     ]
 
-    requested["summary"] = "Different content"
-    with pytest.raises(ConfigError, match="different content"):
-        registry.invoke(
-            "calendar.events.create",
-            raw_args=raw_args,
-            config_name="default",
-            dry_run=False,
-            confirmation_id=preview["error"]["confirmation_id"],
-        )
+    original = dict(requested)
+    for changed in (
+        {"summary": "Different content"},
+        {"description": "Added later"},
+        {"start": {"dateTime": "2026-07-23T18:00:00Z"}},
+        {"start": {"date": "2026-07-23"}},
+    ):
+        requested.clear()
+        requested.update(original | changed)
+        with pytest.raises(ConfigError, match="different content"):
+            registry.invoke(
+                "calendar.events.create",
+                raw_args=raw_args,
+                config_name="default",
+                dry_run=False,
+                confirmation_id=preview["error"]["confirmation_id"],
+            )
 
 
 def test_replayed_create_compares_explicit_reminders_semantically(
@@ -689,7 +701,12 @@ def test_events_list_omits_unset_optional_params(gws_calls) -> None:
     )
 
     params = json.loads(gws_calls[0][gws_calls[0].index("--params") + 1])
-    assert params == {"calendarId": "primary", "maxResults": 50}
+    assert params == {
+        "calendarId": "primary",
+        "maxResults": 50,
+        "singleEvents": True,
+        "orderBy": "startTime",
+    }
 
 
 def test_events_list_uses_configured_default_unless_explicitly_overridden(
@@ -941,3 +958,127 @@ def test_authorize_url_rejects_symlinked_state_parent_before_oauth(
 
     assert oauth_calls == []
     assert list(outside.iterdir()) == []
+
+
+MASTER = {
+    "id": "standup",
+    "summary": "Standup",
+    "recurrence": ["RRULE:FREQ=WEEKLY"],
+    "start": {"dateTime": "2022-01-03T09:00:00+01:00"},
+    "end": {"dateTime": "2022-01-03T09:15:00+01:00"},
+}
+OCCURRENCE = {
+    "id": "standup_20270111",
+    "summary": "Standup",
+    "recurringEventId": "standup",
+    "start": {"date": "2027-01-11"},
+    "end": {"date": "2027-01-12"},
+}
+SINGLE = {
+    "id": "single",
+    "summary": "Once",
+    "start": {"dateTime": "2027-01-11T09:00:00+01:00"},
+}
+
+
+def _serve(monkeypatch, event: dict) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    def fake_run(args, *, config_dir, timeout=30):
+        calls.append(args)
+        return dict(event)
+
+    monkeypatch.setattr(events.gws, "run_gws", fake_run)
+    return calls
+
+
+def _invoke(operation: str, raw_args: dict, confirmation_id: str | None = None):
+    return operations.build_registry(
+        CapabilityConfiguration("default", config())
+    ).invoke(
+        operation,
+        raw_args={"account": "personal", **raw_args},
+        config_name="default",
+        dry_run=False,
+        confirmation_id=confirmation_id,
+    )
+
+
+@pytest.mark.parametrize(
+    ("verb", "extra"), [("delete", {}), ("update", {"summary": "New"})]
+)
+def test_series_master_needs_the_series_option_and_is_announced(
+    monkeypatch, verb: str, extra: dict
+) -> None:
+    calls = _serve(monkeypatch, MASTER)
+    operation = f"calendar.events.{verb}"
+    raw_args = {"event_id": "standup", **extra}
+    with pytest.raises(ConfigError, match="whole recurring series"):
+        _invoke(operation, raw_args)
+
+    raw_args["series"] = True
+    preview = _invoke(operation, raw_args)["error"]
+    assert f"would {verb} the WHOLE SERIES" in preview["preview"]
+    assert _invoke(operation, raw_args, preview["confirmation_id"])["ok"]
+    assert calls[-1][:2] == ["calendar", "events"]
+    assert calls[-1][2] != "get"
+
+
+@pytest.mark.parametrize(
+    ("event", "announced", "refusal"),
+    [
+        (OCCURRENCE, "(2027-01-11, all day)", "--event-id standup"),
+        (SINGLE, "a single event", "does not repeat"),
+    ],
+)
+def test_series_option_is_refused_on_anything_but_a_master(
+    monkeypatch, event: dict, announced: str, refusal: str
+) -> None:
+    calls = _serve(monkeypatch, event)
+    with pytest.raises(ConfigError) as error:
+        _invoke("calendar.events.delete", {"event_id": event["id"], "series": True})
+    assert refusal in f"{error.value} {error.value.suggestion}"
+
+    preview = _invoke("calendar.events.delete", {"event_id": event["id"]})
+    assert announced in preview["error"]["preview"]
+    assert ("this occurrence only" in preview["error"]["preview"]) is (
+        event is OCCURRENCE
+    )
+    assert [call[2] for call in calls] == ["get", "get"]
+
+
+def test_event_reads_expose_the_series_an_id_belongs_to(monkeypatch) -> None:
+    _serve(monkeypatch, {"items": [OCCURRENCE]})
+    listed = _invoke("calendar.events.list", {})["result"]["events"][0]
+    assert listed["recurring_event_id"] == "standup"
+    assert listed["series_master"] is False
+
+
+def test_cut_description_is_marked_and_can_be_read_in_full(monkeypatch) -> None:
+    full = "d" * 1500
+    _serve(monkeypatch, {**SINGLE, "description": full})
+
+    cut = _invoke("calendar.events.get", {"event_id": "single"})["result"]
+    assert cut["description"] == full[:1000]
+    assert cut["description_truncated"] is True
+
+    whole = _invoke(
+        "calendar.events.get", {"event_id": "single", "full_description": True}
+    )["result"]
+    assert whole["description"] == full
+    assert whole["description_truncated"] is False
+
+
+def test_update_preview_warns_about_a_shorter_description(monkeypatch) -> None:
+    _serve(monkeypatch, {**SINGLE, "description": "d" * 1500})
+
+    shorter = _invoke(
+        "calendar.events.update", {"event_id": "single", "description": "short"}
+    )
+    assert "WARNING" in shorter["error"]["preview"]
+    assert "5 vs 1500 characters" in shorter["error"]["preview"]
+
+    longer = _invoke(
+        "calendar.events.update", {"event_id": "single", "description": "d" * 1501}
+    )
+    assert "WARNING" not in longer["error"]["preview"]

@@ -190,6 +190,7 @@ def test_event_list_returns_only_bounded_capability_fields() -> None:
     event = result["events"][0]
     assert event["attendee_count"] == 1
     assert len(event["description"]) == 1000
+    assert event["description_truncated"] is True
     assert event["reminders"] == {
         "use_default": False,
         "overrides": [

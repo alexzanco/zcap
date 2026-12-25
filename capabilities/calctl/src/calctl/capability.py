@@ -15,6 +15,7 @@ from calctl.models import (
     DeleteEventArgs,
     EventsListArgs,
     FreeBusyArgs,
+    GetEventArgs,
     UpdateEventArgs,
 )
 from calctl.results import (
@@ -22,6 +23,7 @@ from calctl.results import (
     EventDeletionResult,
     EventListResult,
     EventMutationResult,
+    EventResult,
     FreeBusyResult,
 )
 
@@ -62,6 +64,7 @@ def _event_audit(
         "event_id",
         "reminder_mode",
         "reminders",
+        "series",
     }
     if args.reminders is not None or args.reminder_mode is not None:
         requested.add("reminders")
@@ -72,6 +75,8 @@ def _event_audit(
     }
     if isinstance(args, UpdateEventArgs):
         detail["event_id"] = args.event_id
+        if args.series:
+            detail["series"] = True
     return detail
 
 
@@ -111,6 +116,16 @@ def _delete_audit(args: DeleteEventArgs, events: CalendarEvents):
         "account": args.account,
         "calendar_id": _calendar_id(args, events),
         "event_id": args.event_id,
+        **({"series": True} if args.series else {}),
+    }
+
+
+def _get_audit(args: GetEventArgs, events: CalendarEvents):
+    return {
+        "account": args.account,
+        "calendar_id": _calendar_id(args, events),
+        "event_id": args.event_id,
+        "full_description": args.full_description,
     }
 
 
@@ -134,6 +149,16 @@ def calendars_list(args: CalendarsListArgs, events: CalendarEvents):
 def events_list(args: EventsListArgs, events: CalendarEvents):
     """List calendar events."""
     return events.list(args)
+
+
+@calctl.read(
+    operation="calendar.events.get",
+    audit=_get_audit,
+    returns=EventResult,
+)
+def events_get(args: GetEventArgs, events: CalendarEvents):
+    """Get one calendar event."""
+    return events.get(args)
 
 
 @calctl.read(

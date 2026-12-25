@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
-from collections.abc import Callable
+import tempfile
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +19,12 @@ from pydantic import BaseModel, ConfigDict
 
 from zcap import config
 from zcap.errors import ConfigError, VendorError, VendorUnavailable
+
+# An account directory unused for this long is deleted. Far longer than any one
+# ``gws`` call, so a directory a concurrent process is using is never removed.
+_STALE_SECONDS = 3600
+_CREDENTIALS_KEY = re.compile(r"[0-9a-f]{64}")
+_VERIFY_PREFIX = ".verify-"
 
 
 class GwsCredentials(BaseModel):
@@ -28,38 +40,33 @@ class GwsCredentials(BaseModel):
     email: str | None = None
 
 
-def gws_config_dir(
-    capability: str,
-    account_name: str,
-    credentials: GwsCredentials,
-) -> Path:
-    """Provision an isolated ``gws`` config directory for one account.
-
-    ``gws`` keeps credentials *and* its token cache in one config dir, and the
-    cache is not keyed by credentials file. Relocating the whole directory is
-    what actually isolates an account, because the cache moves with it.
-
-    The client secret is copied with ``project_id`` removed. That field makes
-    ``gws`` attach a quota project and require ``serviceusage.services.use``.
-    Copied rather than symlinked: ``gws`` rewrites the credentials file on
-    token refresh, and a symlink would let it write back into the capability's
-    own credentials store.
-    """
-    account_name = config.validate_local_name(account_name, kind="account")
+def _accounts_parent(capability: str) -> Path:
     capability_state = config.state_dir(capability)
     parent = (capability_state / "gws-accounts").resolve()
     if not parent.is_relative_to(capability_state):
         raise ConfigError(f"GWS account parent resolves outside state: {parent}")
-    directory = (parent / account_name).resolve()
+    parent.mkdir(parents=True, exist_ok=True)
+    parent.chmod(0o700)
+    return parent
+
+
+def _private_child(parent: Path, name: str) -> Path:
+    directory = (parent / name).resolve()
     if not directory.is_relative_to(parent):
         raise ConfigError(
             f"account path resolves outside its state parent: {directory}"
         )
-    parent.mkdir(parents=True, exist_ok=True)
-    parent.chmod(0o700)
-    directory.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(exist_ok=True)
     directory.chmod(0o700)
+    return directory
 
+
+def _credentials_key(credentials: GwsCredentials) -> str:
+    identity = json.dumps([credentials.client_id, credentials.refresh_token])
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
+def _write_account_files(directory: Path, credentials: GwsCredentials) -> None:
     secret = {
         "installed": {
             "client_id": credentials.client_id,
@@ -78,7 +85,91 @@ def gws_config_dir(
     if not credentials_path.exists() or credentials_path.read_text() != content:
         credentials_path.write_text(content)
     credentials_path.chmod(0o600)
+
+    # ``gws`` loads the first ``.env`` found from its working directory upwards.
+    # An empty one here stops that search (see ``run_gws``).
+    (directory / ".env").write_text("")
+
+
+def _is_stale(directory: Path) -> bool:
+    return time.time() - directory.stat().st_mtime > _STALE_SECONDS
+
+
+def _remove_entry(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def _sweep_account_dirs(parent: Path) -> None:
+    """Delete leftover credential material, best effort.
+
+    Removes what older releases stored directly under ``<account>/``, plus
+    credential-keyed and verification directories nobody has used recently.
+    """
+    with suppress(OSError):
+        for account in parent.iterdir():
+            if account.is_symlink() or not account.is_dir():
+                continue
+            with suppress(OSError):
+                if account.name.startswith(_VERIFY_PREFIX):
+                    if _is_stale(account):
+                        _remove_entry(account)
+                    continue
+                for entry in account.iterdir():
+                    with suppress(OSError):
+                        if not _CREDENTIALS_KEY.fullmatch(entry.name) or _is_stale(
+                            entry
+                        ):
+                            _remove_entry(entry)
+
+
+def gws_config_dir(
+    capability: str,
+    account_name: str,
+    credentials: GwsCredentials,
+) -> Path:
+    """Provision an isolated ``gws`` config directory for one account.
+
+    ``gws`` keeps credentials *and* its token cache in one config dir, and the
+    cache is not keyed by credentials. The directory is therefore keyed by a
+    hash of the OAuth client and refresh token, under the account name: a cached
+    access token can only be read back with the credentials that obtained it.
+
+    The client secret is copied with ``project_id`` removed. That field makes
+    ``gws`` attach a quota project and require ``serviceusage.services.use``.
+    Copied rather than symlinked: ``gws`` may rewrite the credentials file, and
+    a symlink would let it write back into the capability's own credentials
+    store. The configuration stays the source of truth: the key comes from it,
+    and a rewritten copy is replaced on the next call.
+    """
+    account_name = config.validate_local_name(account_name, kind="account")
+    parent = _accounts_parent(capability)
+    account_directory = _private_child(parent, account_name)
+    directory = _private_child(account_directory, _credentials_key(credentials))
+    os.utime(directory)
+    _write_account_files(directory, credentials)
+    _sweep_account_dirs(parent)
     return directory
+
+
+@contextmanager
+def gws_verification_dir(
+    capability: str,
+    credentials: GwsCredentials,
+) -> Iterator[Path]:
+    """Yield a throwaway ``gws`` config directory for unaccepted credentials.
+
+    Nothing is shared with any account's directory, and it is removed on exit.
+    """
+    parent = _accounts_parent(capability)
+    directory = Path(tempfile.mkdtemp(prefix=_VERIFY_PREFIX, dir=parent))
+    try:
+        _write_account_files(directory, credentials)
+        yield directory
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 def gws_env(config_dir: Path) -> dict[str, str]:
@@ -95,11 +186,24 @@ def run_gws(
     config_dir: Path,
     timeout: int = 30,
 ) -> Any:
-    """Run one allowlisted vendor-tool operation and parse its JSON result."""
+    """Run one allowlisted vendor-tool operation and parse its JSON result.
+
+    Ambient ``GOOGLE_WORKSPACE_CLI_*`` variables and
+    ``GOOGLE_APPLICATION_CREDENTIALS`` are not inherited, because they can
+    override the selected account. ``gws`` runs inside ``config_dir`` so it does
+    not read a ``.env`` file from the caller's directory; pass absolute paths.
+    """
+    inherited = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("GOOGLE_WORKSPACE_CLI_")
+        and key != "GOOGLE_APPLICATION_CREDENTIALS"
+    }
     try:
         completed = subprocess.run(
             ["gws", *args, "--format", "json"],
-            env={**os.environ, **gws_env(config_dir)},
+            env={**inherited, **gws_env(config_dir)},
+            cwd=config_dir,
             capture_output=True,
             text=True,
             timeout=timeout,

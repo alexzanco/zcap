@@ -73,6 +73,7 @@ def _task_get_audit(args: TaskGetArgs, tasks: GoogleTasks):
         "account": args.account,
         "tasklist_id": tasks.tasklist_id(args.account, args.tasklist_id),
         "task_id": args.task_id,
+        "full_notes": args.full_notes,
     }
 
 

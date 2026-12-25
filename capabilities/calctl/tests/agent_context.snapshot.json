@@ -821,8 +821,11 @@
                 },
                 "description": {
                   "default": null,
-                  "maxLength": 1000,
                   "type": "string"
+                },
+                "description_truncated": {
+                  "default": false,
+                  "type": "boolean"
                 },
                 "end": {
                   "default": null,
@@ -833,6 +836,10 @@
                   "type": "string"
                 },
                 "location": {
+                  "default": null,
+                  "type": "string"
+                },
+                "recurring_event_id": {
                   "default": null,
                   "type": "string"
                 },
@@ -874,6 +881,10 @@
                     "use_default"
                   ],
                   "type": "object"
+                },
+                "series_master": {
+                  "default": false,
+                  "type": "boolean"
                 },
                 "start": {
                   "default": null,
@@ -1138,8 +1149,11 @@
               },
               "description": {
                 "default": null,
-                "maxLength": 1000,
                 "type": "string"
+              },
+              "description_truncated": {
+                "default": false,
+                "type": "boolean"
               },
               "end": {
                 "default": null,
@@ -1150,6 +1164,10 @@
                 "type": "string"
               },
               "location": {
+                "default": null,
+                "type": "string"
+              },
+              "recurring_event_id": {
                 "default": null,
                 "type": "string"
               },
@@ -1191,6 +1209,10 @@
                   "use_default"
                 ],
                 "type": "object"
+              },
+              "series_master": {
+                "default": false,
+                "type": "boolean"
               },
               "start": {
                 "default": null,
@@ -1307,6 +1329,18 @@
           "required": false,
           "default": false,
           "description": "Emit JSON."
+        },
+        {
+          "name": "--series",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "description": "Required when the event id is a recurring series; the change then applies to every occurrence.",
+            "type": "boolean"
+          },
+          "description": "Required when the event id is a recurring series; the change then applies to every occurrence."
         }
       ],
       "examples": [
@@ -1345,6 +1379,197 @@
         "consequential": true,
         "mode": "confirmed_mutation",
         "requires_confirmation": true
+      }
+    },
+    {
+      "path": [
+        "events",
+        "get"
+      ],
+      "operation": "calendar.events.get",
+      "description": "Get one calendar event.",
+      "flags": [
+        {
+          "name": "--account",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--calendar-id",
+          "type": "string",
+          "required": false,
+          "default": null,
+          "schema": {
+            "default": null,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--config",
+          "type": "string",
+          "required": false,
+          "default": "default",
+          "description": "Capability configuration."
+        },
+        {
+          "name": "--deliver",
+          "type": "string",
+          "required": false,
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "file:<path>"
+          ],
+          "description": "Deliver successful data to stdout or a private file."
+        },
+        {
+          "name": "--event-id",
+          "type": "string",
+          "required": true,
+          "default": null,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "--full-description",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "description": "Return the whole description, not only its first 1000 characters.",
+            "type": "boolean"
+          },
+          "description": "Return the whole description, not only its first 1000 characters."
+        },
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Emit JSON."
+        }
+      ],
+      "examples": [
+        "calctl events get --account ACCOUNT --event-id EVENT_ID --json"
+      ],
+      "returns": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "attendee_count": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "calendar_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "default": null,
+            "type": "string"
+          },
+          "description_truncated": {
+            "default": false,
+            "type": "boolean"
+          },
+          "end": {
+            "default": null,
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "default": null,
+            "type": "string"
+          },
+          "recurring_event_id": {
+            "default": null,
+            "type": "string"
+          },
+          "reminders": {
+            "additionalProperties": false,
+            "default": null,
+            "properties": {
+              "overrides": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "popup",
+                        "email"
+                      ],
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "maximum": 40320,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "method",
+                    "minutes"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              "use_default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "use_default"
+            ],
+            "type": "object"
+          },
+          "series_master": {
+            "default": false,
+            "type": "boolean"
+          },
+          "start": {
+            "default": null,
+            "type": "string"
+          },
+          "status": {
+            "default": null,
+            "type": "string"
+          },
+          "summary": {
+            "default": null,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "calendar_id",
+          "id"
+        ],
+        "type": "object"
+      },
+      "traits": {
+        "returns_data": true,
+        "paginated": false,
+        "consequential": false,
+        "mode": "read",
+        "requires_confirmation": false
       }
     },
     {
@@ -1494,8 +1719,11 @@
                 },
                 "description": {
                   "default": null,
-                  "maxLength": 1000,
                   "type": "string"
+                },
+                "description_truncated": {
+                  "default": false,
+                  "type": "boolean"
                 },
                 "end": {
                   "default": null,
@@ -1506,6 +1734,10 @@
                   "type": "string"
                 },
                 "location": {
+                  "default": null,
+                  "type": "string"
+                },
+                "recurring_event_id": {
                   "default": null,
                   "type": "string"
                 },
@@ -1547,6 +1779,10 @@
                     "use_default"
                   ],
                   "type": "object"
+                },
+                "series_master": {
+                  "default": false,
+                  "type": "boolean"
                 },
                 "start": {
                   "default": null,
@@ -1758,6 +1994,18 @@
           "description": "Use calendar defaults or disable all event reminders; cannot be combined with --reminder."
         },
         {
+          "name": "--series",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "description": "Required when the event id is a recurring series; the change then applies to every occurrence.",
+            "type": "boolean"
+          },
+          "description": "Required when the event id is a recurring series; the change then applies to every occurrence."
+        },
+        {
           "name": "--start",
           "type": "string",
           "required": false,
@@ -1812,8 +2060,11 @@
               },
               "description": {
                 "default": null,
-                "maxLength": 1000,
                 "type": "string"
+              },
+              "description_truncated": {
+                "default": false,
+                "type": "boolean"
               },
               "end": {
                 "default": null,
@@ -1824,6 +2075,10 @@
                 "type": "string"
               },
               "location": {
+                "default": null,
+                "type": "string"
+              },
+              "recurring_event_id": {
                 "default": null,
                 "type": "string"
               },
@@ -1865,6 +2120,10 @@
                   "use_default"
                 ],
                 "type": "object"
+              },
+              "series_master": {
+                "default": false,
+                "type": "boolean"
               },
               "start": {
                 "default": null,

@@ -52,6 +52,13 @@ the personal workspace, add no aliases. Keep one folder per area in ClickUp; age
 read `hierarchy get`, propose `lists create --folder ID`, and use `tasks search`
 for reviews.
 
+## Export limits
+
+`leads export` reads each task's comments page by page. If it cannot reach the
+oldest one (at most 200 requests a task), it sets `comments_complete` to false and
+lists the tasks in `incomplete_comment_task_ids`. Threaded replies to comments are
+not part of the export. Tasks changed while it runs can be missed or repeated.
+
 ## Personal data
 
 Leads, tasks and comments can contain personal data such as contact details.
