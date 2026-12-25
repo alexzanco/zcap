@@ -58,7 +58,9 @@ def _isolate_rules(root: Path, monkeypatch) -> None:
 
     Without this a developer's own rules would apply to the tests.
     """
-    from zcap import policy
-
+    try:
+        from zcap import policy
+    except ImportError:  # the oldest supported zcap-python has no rules file
+        return
     monkeypatch.setattr(policy, "SYSTEM_POLICY", root / "etc" / "policy.yaml")
     monkeypatch.setattr(policy, "account_home", lambda: root)
