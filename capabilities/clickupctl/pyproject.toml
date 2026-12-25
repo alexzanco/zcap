@@ -23,7 +23,7 @@ classifiers = [
 dependencies = [
     "pydantic",
     "pyyaml",
-    "zcap-python>=0.8,<0.9",
+    "zcap-python>=0.8,<2",
 ]
 
 [project.urls]

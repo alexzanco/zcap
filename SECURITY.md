@@ -12,7 +12,7 @@ Use made-up data: never send real tokens, mail or messages.
 
 ## Supported versions
 
-zcap is pre-1.0. Only the latest release of each package receives security fixes.
+Only the latest release of each package receives security fixes.
 
 ## What confirmation does and does not guarantee
 

@@ -1,15 +1,23 @@
 # Changelog
 
 All notable changes to this project are documented here. The format is based on
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project is pre-1.0,
-so minor versions may carry breaking changes; these are marked accordingly.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Before 1.0,
+minor versions may carry breaking changes; these are marked accordingly.
 
-Versions are per-package. `zcap-python` (the `zcap` library) is at `0.8.0`;
+Versions are per-package. `zcap-python` (the `zcap` library) is at `1.0.0rc1`;
 `zcap-mailctl` is at `0.7.0`, `zcap-calctl` and `zcap-taskctl` at `0.6.0`, and
 `zcap-clickupctl` and `zcap-wactl` at `0.4.0`. Entries before 0.6.0 use the old
 distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
+
+The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so the
+tools and the library no longer have to be updated together.
+
+## zcap-python 1.0.0rc1 — 2026-12-25
+
+The release candidate of 1.0. Nothing in the public API or the CLI contract breaks
+from 0.8. To install it, ask for it: `pip install --pre zcap-python`.
 
 ### Added
 - zcap-python: The public Python API is listed in `docs/PUBLIC-API.md`, with what
