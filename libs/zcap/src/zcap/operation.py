@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, SecretBytes, SecretStr, ValidationError
 
-from zcap import audit, envelope
+from zcap import approval, audit, envelope, policy
 from zcap.errors import UncertainOutcome, ZcapError
 
 type JSONValue = (
@@ -498,6 +498,46 @@ class OperationRegistry:
             )
 
         matched = operation.requires_confirmation
+        rules = policy.load()
+        if rules is not None:
+            # Without a rules file nothing here runs. See docs/approval.md.
+            preview = prepared.preview if prepared is not None else None
+            detail = {
+                **detail,
+                **approval.authorize(
+                    rules,
+                    capability=self.capability,
+                    operation=name,
+                    mode=operation._mode,
+                    config_name=config_name,
+                    args=args,
+                    hidden_fields=operation.hidden_fields,
+                    configuration=configuration,
+                    preview=preview,
+                    artifact=lambda: _confirmation_id(
+                        capability=self.capability,
+                        config_name=config_name,
+                        operation=name,
+                        args=args,
+                        preview=preview,
+                        fingerprint=prepared.fingerprint if prepared else None,
+                        configuration_digest=_configuration_digest(configuration)
+                        if configuration is not None
+                        else None,
+                    ),
+                    record=lambda status, extra: self._record(
+                        name,
+                        config_name=config_name,
+                        mutates=operation.mutates,
+                        dry_run=False,
+                        confirmation_matched=matched,
+                        status=status,
+                        detail={**detail, **extra},
+                        invocation_id=invocation_id,
+                        stage="approval",
+                    ),
+                ),
+            }
         if operation.mutates:
             self._record(
                 name,
