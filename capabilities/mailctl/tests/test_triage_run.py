@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from zcap.operation import ExecutionContext, Operation, OperationRegistry
 
-from mailctl import gmail_client, mailbox, unsubscribe
+from mailctl import gmail_client, mailbox, triage, unsubscribe
 from mailctl.config import MailctlConfig
 from mailctl.models import (
     MailRule,
@@ -471,6 +471,18 @@ def test_a_from_that_is_not_one_plain_address_is_never_blocked(sender) -> None:
     assert gmail.trashed == []
     attention = result["result"]["needs_your_attention"][0]
     assert "sender unknown" in attention["notes"][0]
+
+
+def test_an_allowlisted_sender_stays_protected_when_it_cannot_be_blocked() -> None:
+    sender = "o'brien@example.test"
+    cfg = config()
+    account = cfg.accounts["personal"]
+    account.allowlist_senders.append(sender)
+
+    summary = triage.summarize(metadata("m000", sender), account)
+
+    assert summary.sender == ""
+    assert summary.protected
 
 
 def test_a_config_rule_cannot_block_an_unknown_sender() -> None:

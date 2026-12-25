@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from email.utils import getaddresses
+from email.utils import getaddresses, parseaddr
 
 from mailctl import unsubscribe
 from mailctl.config import MailAccount
@@ -115,6 +115,8 @@ def summarize(message: dict, config: MailAccount) -> MessageSummary:
     """Build the bounded per-message input used for classification."""
     values = headers_of(message)
     sender = sender_of(message)
+    # Lists and rules that protect mail also match an address too unusual to block.
+    claimed = sender or parseaddr(values.get("from", ""))[1].strip().lower()
     subject = values.get("subject", "")
     targets = unsubscribe.unsubscribe_targets(values.get("list-unsubscribe", ""))
     one_click = (
@@ -135,9 +137,9 @@ def summarize(message: dict, config: MailAccount) -> MessageSummary:
             and any(target.startswith("https://") for target in targets),
             mailto=any(target.startswith("mailto:") for target in targets),
         ),
-        protected=sender_matches(sender, config.allowlist_senders),
-        keep=sender_matches(sender, config.keep_senders),
-        rule_category=rule_for(config, sender, subject),
+        protected=sender_matches(claimed, config.allowlist_senders),
+        keep=sender_matches(claimed, config.keep_senders),
+        rule_category=rule_for(config, claimed, subject),
     )
 
 
