@@ -64,7 +64,8 @@ def finalized_result(
     unbounded = envelope.complete(response)
     finalized = envelope.finalize(
         unbounded,
-        spill_dir=config.state_dir(capability) / "results",
+        # Lazy: creating the state folder can fail after a change has run.
+        spill_dir=lambda: config.state_dir(capability) / "results",
         name_hint=name_hint,
     )
     if response.get("ok") and not finalized["ok"]:

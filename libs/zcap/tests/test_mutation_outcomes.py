@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -139,6 +140,48 @@ def _unwritable_spill(tmp_path):
     (state / "results").write_text("a file where the spill directory belongs")
 
 
+def _lose_state(tmp_path):
+    """Make the state folder unusable, as a read-only file system would."""
+    state = tmp_path / "state"
+    shutil.rmtree(state)
+    state.write_text("x")
+
+
+def _break_state(when, fake, tmp_path, monkeypatch):
+    """Lose the state during the change, or just after its terminal audit row."""
+    if when == "during_change":
+        change = fake.after
+
+        def after():
+            _lose_state(tmp_path)
+            return change()
+
+        fake.after = after
+        return
+    original = audit.record
+
+    def record(*args, **kwargs):
+        original(*args, **kwargs)
+        if kwargs.get("stage") == "terminal":
+            _lose_state(tmp_path)
+
+    monkeypatch.setattr(audit, "record", record)
+
+
+def _small():
+    return {"done": True}
+
+
+def _large():
+    return {"text": "x" * 20_000}
+
+
+STATE_LOST = {
+    f"state_lost_{when}_{size}": (when, result)
+    for when in ("during_change", "after_audit")
+    for size, result in (("small", _small), ("large", _large))
+}
+
 FAILURES = {
     "surrogate_in_result": lambda: {"title": LONE},
     "surrogate_in_key": lambda: {LONE: 1},
@@ -152,19 +195,39 @@ FAILURES = {
     "spill_unwritable": lambda: {"text": "x" * 20_000},
     "audit_write": lambda: {"done": True},
     "delivery_fails_late": lambda: {"done": True},
+    **{name: result for name, (_, result) in STATE_LOST.items()},
 }
 
 
+def _attempt(transport, fake, tmp_path, confirmation=None):
+    """Run the change; return exit code and payload, however it was asked for."""
+    if transport == "invoke":
+        response = fake.runtime().invoke(
+            OperationRequest(
+                "things.create", {"name": "A"}, confirmation_id=confirmation
+            )
+        )
+        return response.exit_code, response.envelope
+    extra: tuple[str, ...] = ()
+    if confirmation:
+        extra = ("--confirmation-id", confirmation)
+    if transport == "deliver":
+        extra += ("--deliver", f"file:{tmp_path / 'delivered.json'}")
+    result, payload = _run(fake, tmp_path, *extra)
+    return result.exit_code, payload
+
+
+@pytest.mark.parametrize("transport", ["cli", "deliver", "invoke"])
 @pytest.mark.parametrize("confirmed", [False, True])
 @pytest.mark.parametrize("failure", sorted(FAILURES))
 def test_finished_change_is_never_retryable(
-    failure, confirmed, tmp_path, monkeypatch
+    failure, confirmed, transport, tmp_path, monkeypatch
 ) -> None:
     fake = Fake(FAILURES[failure], confirmed=confirmed)
-    extra: tuple[str, ...] = ()
+    confirmation = None
     if confirmed:
         _, preview = _run(fake, tmp_path)
-        extra = ("--confirmation-id", preview["error"]["confirmation_id"])
+        confirmation = preview["error"]["confirmation_id"]
         assert fake.applied == []
     if failure == "undeclared_status":
         if confirmed:
@@ -179,9 +242,11 @@ def test_finished_change_is_never_retryable(
     if failure == "spill_unwritable":
         _unwritable_spill(tmp_path)
     if failure == "delivery_fails_late":
-        extra += _delivery_fails_late(tmp_path, monkeypatch)
+        _delivery_fails_late(tmp_path, monkeypatch)
+    if failure in STATE_LOST:
+        _break_state(STATE_LOST[failure][0], fake, tmp_path, monkeypatch)
 
-    result, payload = _run(fake, tmp_path, *extra)
+    exit_code, payload = _attempt(transport, fake, tmp_path, confirmation)
 
     assert fake.applied == ["A"]
     assert payload.get("error", {}).get("retryable", False) is False
@@ -191,8 +256,17 @@ def test_finished_change_is_never_retryable(
         "crash_after_write",
         "undeclared_status",
     }:
-        assert result.exit_code == 0, payload
+        assert exit_code == 0, payload
         assert payload["ok"] is True
+    if failure in STATE_LOST:
+        assert payload["invocation_id"]
+        if transport == "deliver":
+            assert payload["result"]["delivered"] == "file"
+        elif failure.endswith("small"):
+            assert payload["result"] == {"done": True}
+        else:
+            assert payload["result"] == {"outcome_available": False}
+            assert payload["status"] == "partial"
 
 
 def test_surrogates_are_replaced_in_result(tmp_path) -> None:

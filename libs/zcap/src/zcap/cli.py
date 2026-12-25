@@ -205,7 +205,7 @@ class CapabilityCli:
             )
         bounded = envelope.finalize(
             summary,
-            spill_dir=config.state_dir(self.capability) / "results",
+            spill_dir=lambda: config.state_dir(self.capability) / "results",
             name_hint=operation,
         )
         return ProcessResult(

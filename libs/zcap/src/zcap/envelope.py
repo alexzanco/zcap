@@ -8,7 +8,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
@@ -266,10 +266,15 @@ def complete(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _bounded(
-    finalized: dict[str, Any], *, spill_dir: Path, name_hint: str
+    finalized: dict[str, Any],
+    *,
+    spill_dir: Path | Callable[[], Path],
+    name_hint: str,
 ) -> dict[str, Any]:
     if len(_encoded(finalized)) <= INLINE_LIMIT_BYTES:
         return finalized
+    if callable(spill_dir):
+        spill_dir = spill_dir()
 
     if finalized.get("ok"):
         finalized["result"] = _spill(
@@ -345,14 +350,16 @@ def _bounded(
 def finalize(
     payload: dict[str, Any],
     *,
-    spill_dir: Path,
+    spill_dir: Path | Callable[[], Path],
     name_hint: str,
 ) -> dict[str, Any]:
     """Version and bound one complete envelope for process output.
 
     ``spilled: true`` is set when ``result`` (or ``error.details``) is a receipt
     for a private file instead of the value itself; see :func:`read_result`.
-    Never raises: a finished change must not turn into a failure here.
+    Never raises: a finished change must not turn into a failure here. Pass
+    ``spill_dir`` as a callable when finding the folder can itself fail; it is
+    called only if something has to spill, inside that protection.
     """
     completed = complete(payload)
     try:
