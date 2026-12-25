@@ -189,7 +189,56 @@ def _parser() -> argparse.ArgumentParser:
     )
     uninstall.add_argument("name")
     uninstall.add_argument("-y", "--yes", action="store_true", help="assume yes")
+    approval = subparsers.add_parser(
+        "approval",
+        help="Phone approval through Telegram (experimental).",
+        description=(
+            "Experimental. It stops a careless agent, not one that works around it."
+        ),
+    )
+    commands = approval.add_subparsers(dest="approval_command", required=True)
+    setup = commands.add_parser(
+        "setup", help="Set the bot token and your chat (a person, at a terminal)."
+    )
+    setup.add_argument(
+        "--api-url",
+        default=None,
+        help="Bot API address, saved in the settings; for tests with a fake server",
+    )
+    commands.add_parser("test", help="Send a test request and wait for the answer.")
     return parser
+
+
+def _run_approval(args: argparse.Namespace) -> int:
+    from zcap import approval, telegram
+    from zcap.setup import SetupIo
+
+    io = SetupIo.terminal()
+    try:
+        if args.approval_command == "test":
+            return 0 if approval.send_test(emit=io.emit) else 1
+        if not io.interactive:
+            print(
+                "zcap: approval setup is for a person at a terminal", file=sys.stderr
+            )
+            return 2
+        approval.setup(
+            api_url=args.api_url or telegram.API_URL,
+            input_line=io.input,
+            hidden_input=io.hidden_input,
+            emit=io.emit,
+        )
+        return 0
+    except telegram.ChannelError as error:
+        print(f"zcap: {error}", file=sys.stderr)
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print("zcap: stopped", file=sys.stderr)
+        return 130
+    except Exception as error:
+        # The message could hold the token, so only the type is reported.
+        print(f"zcap: unexpected {type(error).__name__}", file=sys.stderr)
+        return 1
 
 
 def _run_tools(args: argparse.Namespace) -> int:
@@ -218,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.operation in ("list", "install", "uninstall"):
         return _run_tools(args)
+    if args.operation == "approval":
+        return _run_approval(args)
     package = args.name.replace("-", "_")
     if (
         not _NAME.fullmatch(args.name)
