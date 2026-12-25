@@ -128,6 +128,11 @@ class PipelineExport(StrictModel):
     list_id: NonEmptyString
     lead_count: int = Field(ge=0)
     leads: list[dict[str, Any]]
+    comments_complete: bool = Field(
+        default=True,
+        description="False when some older comments are missing from the export.",
+    )
+    incomplete_comment_task_ids: list[str] = Field(default_factory=list)
 
 
 class Workspace(StrictModel):

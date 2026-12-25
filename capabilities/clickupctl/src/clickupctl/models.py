@@ -135,6 +135,7 @@ class UpdateTaskArgs(StrictModel):
 class CommentsListArgs(StrictModel):
     task_id: NonEmptyString
     limit: int = Field(default=25, gt=0, le=50)
+    cursor: str | None = None
 
 
 class CreateCommentArgs(StrictModel):
