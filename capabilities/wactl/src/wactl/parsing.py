@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _MESSAGE_META = re.compile(r"\[(.+?)\]\s*(.*?):\s*$")
 _PHONE_QUERY = re.compile(r"^\+?[\d\s()-]{6,}$")
@@ -25,6 +26,15 @@ def parse_message_meta(meta: str | None) -> tuple[str | None, str | None]:
 def is_phone_query(query: str) -> bool:
     """Whether a chat query follows the WhatsApp phone deep-link shape."""
     return _PHONE_QUERY.fullmatch(query) is not None
+
+
+def normalize_title(title: str) -> str:
+    """Canonical form for exact chat-title comparison.
+
+    Only Unicode composition (NFC) and whitespace are normalized. Case is kept:
+    "Anna" and "anna" can be two different chats.
+    """
+    return " ".join(unicodedata.normalize("NFC", title).split())
 
 
 def normalize_phone(number: str) -> str:

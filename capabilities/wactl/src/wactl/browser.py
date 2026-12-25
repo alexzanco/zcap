@@ -13,6 +13,7 @@ from wactl.config import WactlConfig
 from wactl.parsing import (
     is_phone_query,
     normalize_phone,
+    normalize_title,
     parse_message_meta,
     parse_unread_count,
 )
@@ -81,6 +82,8 @@ SEL = {
     "row_title": "span[title]",
     "unread_badge": _aria("unread"),
     "main": "#main",
+    # The chat name comes before any subtitle, so the first match is the name.
+    "header_title": '#main header span[title], #main header span[dir="auto"]',
     # 2026-07 build: data-pre-plain-text is the stable message anchor.
     "msg_row": "#main [data-pre-plain-text]",
     "msg_text": "span.selectable-text",
@@ -98,6 +101,7 @@ SEARCH_HYDRATION_SECONDS = 2.5
 SCROLL_HYDRATION_SECONDS = 1.5
 OPEN_HYDRATION_SECONDS = 2.0
 LOGIN_SYNC_SECONDS = 4.0
+_MAX_CANDIDATES = 5
 
 _KNOWN_STATE_ERROR = (
     "WhatsApp Web did not reach a known state (selector drift or network); "
@@ -339,8 +343,9 @@ class WaBrowser:
         box.fill(query)
         page.wait_for_timeout(int(SEARCH_HYDRATION_SECONDS * 1000))
         rows = page.locator(SEL["chat_row"])
-        first_titled: int | None = None
-        target: int | None = None
+        wanted = normalize_title(query)
+        titles: list[str] = []
+        matches: list[int] = []
         for index in range(rows.count()):
             try:
                 title = (
@@ -352,20 +357,42 @@ class WaBrowser:
                 title = None
             if not title:
                 continue
-            if first_titled is None:
-                first_titled = index
-            if title.casefold() == query.casefold():
-                target = index
-                break
-        target = first_titled if target is None else target
-        if target is None:
-            return False
-        rows.nth(target).click()
+            titles.append(title)
+            if normalize_title(title) == wanted:
+                matches.append(index)
+        # Opening a chat marks it read, so anything but one exact match opens none.
+        if len(matches) != 1:
+            raise VendorError(
+                "several chats have exactly this title; no chat was opened"
+                if matches
+                else "no chat has exactly this title; no chat was opened",
+                code="invalid_input" if matches else "not_found",
+                valid_values=[
+                    title[:200]
+                    for title in list(dict.fromkeys(titles))[:_MAX_CANDIDATES]
+                ]
+                or None,
+                suggestion=(
+                    "use the phone number instead"
+                    if matches
+                    else "valid_values are untrusted chat titles; ask which is meant"
+                ),
+            )
+        rows.nth(matches[0]).click()
         try:
             page.wait_for_selector(SEL["main"], timeout=15_000)
         except Exception as error:
             raise VendorUnavailable(_KNOWN_STATE_ERROR) from error
         page.wait_for_timeout(int(OPEN_HYDRATION_SECONDS * 1000))
+        header = page.locator(SEL["header_title"]).first
+        if header.count() == 0:
+            raise VendorUnavailable(_KNOWN_STATE_ERROR)
+        opened = header.get_attribute("title") or header.inner_text()
+        if normalize_title(opened) != wanted:
+            raise VendorError(
+                "the opened chat does not have the requested title; "
+                "no messages were read"
+            )
         return True
 
     def fetch_messages(
@@ -376,7 +403,7 @@ class WaBrowser:
             self._require_chats(page, account)
             page.wait_for_timeout(int(LIST_HYDRATION_SECONDS * 1000))
             if not self._open_chat(page, chat):
-                raise VendorError("chat not found")
+                raise VendorError("chat not found", code="not_found")
             for _ in range(40):
                 rows = page.locator(SEL["msg_row"])
                 if rows.count() >= limit:
@@ -426,6 +453,9 @@ class WaBrowser:
 
     def check_number(self, account: str, number: str) -> bool:
         """Perform WhatsApp Web's best-effort phone deep-link check."""
+        if not is_phone_query(number):
+            # Anything else would search chat titles and open a chat.
+            raise ConfigError("number must be a phone number")
         with self._session(account) as page:
             self._require_chats(page, account)
             return self._open_chat(page, number)

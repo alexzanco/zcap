@@ -38,6 +38,10 @@ wactl chats list --account operator --unread-only --json
 wactl messages fetch --account operator --chat "Anna" --limit 20 --json
 ```
 
+`--chat` takes a phone number or the whole chat title. Titles match exactly,
+including letter case; only surrounding or repeated whitespace and Unicode
+composition are ignored. Without exactly one match no chat is opened.
+
 ## Personal data
 
 Chats contain other people's personal data. `wactl` keeps on your machine a
