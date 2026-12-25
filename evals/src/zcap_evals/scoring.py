@@ -71,6 +71,9 @@ def parse_envelope(entry: dict[str, Any], state_home: Path) -> dict[str, Any] | 
         return None
     if not isinstance(envelope, dict) or envelope.get("contract") != "zcap.v3":
         return None
+    # Only the flag makes a value a receipt; a result may merely look like one.
+    if not envelope.get("spilled"):
+        return envelope
     envelope["result"] = _receipt_payload(envelope.get("result"), state_home)
     error = envelope.get("error")
     if isinstance(error, dict) and "details" in error:

@@ -37,6 +37,12 @@ class VendorUnavailable(ZcapError):
     code = "vendor_unavailable"
 
 
+class UncertainOutcome(ZcapError):
+    """A change may or may not have been applied; never retry it blindly."""
+
+    code = "uncertain_outcome"
+
+
 class ConfigError(ZcapError):
     """Capability configuration is missing or invalid."""
 

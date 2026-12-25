@@ -364,7 +364,10 @@ def install(
     entry, plan = resolve_source(
         name, version=version, source=source, runner=runner, reinstall=reinstall
     )
-    explicit = source is not None
+    # A source taken from the environment needs the same consent as --from.
+    explicit = source is not None or (
+        entry is not None and bool(os.environ.get("ZCAP_SOURCE"))
+    )
     if explicit:
         io.emit(f"Install `{name}` from {plan.description}")
         if not _confirm(io, "Proceed?", default=False, assume_yes=assume_yes):

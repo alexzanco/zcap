@@ -7,8 +7,8 @@ import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from zcap import config, envelope
-from zcap.runtime import InvocationResult
+from zcap import envelope
+from zcap.runtime import InvocationResult, finalized_result
 
 
 @dataclass(frozen=True)
@@ -55,11 +55,4 @@ def run_doctor(
         },
     )
     exit_code = envelope.EXIT_OK if all_ok else envelope.EXIT_VENDOR_UNAVAILABLE
-    return InvocationResult(
-        envelope.finalize(
-            payload,
-            spill_dir=config.state_dir(capability) / "results",
-            name_hint="doctor",
-        ),
-        exit_code,
-    )
+    return finalized_result(capability, "doctor", payload, exit_code)

@@ -6,8 +6,11 @@ import hashlib
 import json
 import os
 import re
+import sys
+import time
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NoReturn, TextIO
 
 from zcap.errors import ZcapError
 
@@ -33,7 +36,9 @@ RESERVED_EXIT_CODES = frozenset(STANDARD_EXIT_CODES.values())
 
 INLINE_LIMIT_BYTES = 4096
 _AUTOMATIC_SPILL = re.compile(r"^[A-Za-z0-9._-]+-[0-9a-f]{12}\.json$")
-_MAX_AUTOMATIC_SPILLS = 100
+# Automatic spills are pruned by age only, so a receipt never disappears because a
+# batch produced many of them. Never shorter than one day.
+_SPILL_RETENTION_SECONDS = 7 * 24 * 3600
 
 _EXIT_CODES = {
     **{name: code for name, code in STANDARD_EXIT_CODES.items() if name != "ok"},
@@ -41,7 +46,7 @@ _EXIT_CODES = {
     "idempotency_conflict": EXIT_INVALID_INPUT,
 }
 RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES})
-_RETRYABLE_CODES = frozenset({"vendor_unavailable"})
+RETRYABLE_CODES = frozenset({"vendor_unavailable"})
 
 
 def ok(
@@ -74,7 +79,7 @@ def fail(
         "code": getattr(error, "code", "internal_error"),
         "message": str(error),
     }
-    detail["retryable"] = detail["code"] in _RETRYABLE_CODES
+    detail["retryable"] = detail["code"] in RETRYABLE_CODES
     valid_values = (
         valid_values
         if valid_values is not None
@@ -114,6 +119,7 @@ def _encoded(payload: Any) -> bytes:
             payload,
             ensure_ascii=False,
             separators=(",", ":"),
+            allow_nan=False,
         )
         + "\n"
     ).encode()
@@ -126,7 +132,7 @@ def _spill(
     name_hint: str,
     include_summary: bool,
 ) -> dict[str, Any]:
-    encoded = json.dumps(payload).encode()
+    encoded = json.dumps(payload, allow_nan=False).encode()
     digest = hashlib.sha256(encoded).hexdigest()
     spill_dir.mkdir(parents=True, exist_ok=True)
     safe_hint = re.sub(r"[^A-Za-z0-9._-]", "-", name_hint)[:64].strip(".-")
@@ -165,29 +171,21 @@ def _spill(
 
 def _prune_automatic_spills(spill_dir: Path) -> None:
     """Best-effort retention for framework-owned automatic result files."""
-    candidates: list[tuple[int, str, Path]] = []
+    oldest_kept = time.time() - _SPILL_RETENTION_SECONDS
     try:
         with os.scandir(spill_dir) as entries:
             for entry in entries:
                 try:
                     if (
-                        not _AUTOMATIC_SPILL.fullmatch(entry.name)
-                        or not entry.is_file(follow_symlinks=False)
+                        _AUTOMATIC_SPILL.fullmatch(entry.name)
+                        and entry.is_file(follow_symlinks=False)
+                        and entry.stat(follow_symlinks=False).st_mtime < oldest_kept
                     ):
-                        continue
-                    modified_at = entry.stat(follow_symlinks=False).st_mtime_ns
-                    candidates.append((modified_at, entry.name, Path(entry.path)))
+                        os.unlink(entry.path)
                 except OSError:
                     continue
     except OSError:
         return
-
-    candidates.sort(key=lambda item: (item[0], item[1]))
-    for _, _, path in candidates[:-_MAX_AUTOMATIC_SPILLS]:
-        try:
-            path.unlink()
-        except OSError:
-            continue
 
 
 def bound(payload: Any, *, spill_dir: Path, name_hint: str) -> Any:
@@ -203,16 +201,80 @@ def bound(payload: Any, *, spill_dir: Path, name_hint: str) -> Any:
     )
 
 
-def finalize(
-    payload: dict[str, Any],
+def _clip(value: object, limit: int) -> str:
+    """Cut text until its JSON form fits ``limit`` bytes."""
+    text = str(value).encode("utf-8", "replace").decode()[:limit]
+    while len(json.dumps(text, ensure_ascii=False).encode()) > limit:
+        text = text[: len(text) * 9 // 10]
+    return text
+
+
+def _without_payload(payload: Mapping[str, Any], reason: str) -> dict[str, Any]:
+    """Report an outcome whose content cannot be written, without changing it.
+
+    A mutation that ran (it carries an invocation id) stays a success: reporting
+    it as failed would invite the caller to run it again. An error stays the same
+    error. Anything else has no side effect and becomes an internal error.
+    """
+    operation = _clip(payload.get("operation", ""), 256)
+    if not payload.get("ok"):
+        detail = payload.get("error")
+        detail = detail if isinstance(detail, Mapping) else {}
+        kept = {
+            "code": _clip(detail.get("code", "internal_error"), 128),
+            "message": _clip(detail.get("message", "internal error"), 512),
+            "retryable": detail.get("retryable") is True,
+        }
+        if "confirmation_id" in detail:
+            kept["confirmation_id"] = _clip(detail["confirmation_id"], 128)
+        failure = {"ok": False, "operation": operation, "error": kept}
+    elif "invocation_id" in payload:
+        status = payload.get("status", "ok")
+        failure = {
+            "ok": True,
+            "operation": operation,
+            "result": {"outcome_available": False},
+            "warnings": [
+                f"the change was made but its result {reason}; do not run it again"
+            ],
+            "dry_run": False,
+            "status": "partial" if status == "ok" else _clip(status, 128),
+            "invocation_id": _clip(payload["invocation_id"], 128),
+        }
+    else:
+        failure = fail(operation, RuntimeError("internal error"))
+    return {**failure, "contract": CONTRACT}
+
+
+def complete(payload: dict[str, Any]) -> dict[str, Any]:
+    """Version one envelope and make it writable, without bounding its size.
+
+    Text that is not valid Unicode (a cut emoji, a non-UTF-8 argument) is
+    replaced. Values JSON cannot carry, including NaN and Infinity, are refused.
+    Never raises.
+    """
+    versioned = {**payload, "contract": CONTRACT}
+    try:
+        text = json.dumps(versioned, ensure_ascii=False, allow_nan=False)
+        try:
+            text.encode()
+        except UnicodeEncodeError:
+            return json.loads(text.encode("utf-8", "replace"))
+        return versioned
+    except Exception:
+        return _without_payload(payload, "could not be encoded")
+
+
+def _bounded(
+    finalized: dict[str, Any],
     *,
-    spill_dir: Path,
+    spill_dir: Path | Callable[[], Path],
     name_hint: str,
 ) -> dict[str, Any]:
-    """Version and bound one complete envelope for process output."""
-    finalized = {**payload, "contract": CONTRACT}
     if len(_encoded(finalized)) <= INLINE_LIMIT_BYTES:
         return finalized
+    if callable(spill_dir):
+        spill_dir = spill_dir()
 
     if finalized.get("ok"):
         finalized["result"] = _spill(
@@ -234,44 +296,129 @@ def finalize(
             name_hint=f"{name_hint}-error",
             include_summary=False,
         )
-        finalized["error"] = {
+        short = {
             "code": str(detail.get("code", "internal_error")),
             "message": str(detail.get("message", "error"))[:512],
+            "retryable": detail.get("retryable") is True,
             "details": receipt,
         }
+        if "confirmation_id" in detail:
+            short["confirmation_id"] = detail["confirmation_id"]
+        finalized["error"] = short
+    finalized["spilled"] = True
 
     if len(_encoded(finalized)) <= INLINE_LIMIT_BYTES:
         return finalized
 
-    receipt = _spill(
-        payload,
-        spill_dir=spill_dir,
-        name_hint=f"{name_hint}-envelope",
-        include_summary=False,
-    )
-    if finalized.get("ok"):
-        finalized = {
-            "contract": CONTRACT,
-            "ok": True,
-            "operation": str(finalized.get("operation", ""))[:256],
-            "result": receipt,
+    smallest: dict[str, Any] = {
+        "contract": CONTRACT,
+        "ok": bool(finalized.get("ok")),
+        "operation": _clip(finalized.get("operation", ""), 256),
+        "spilled": True,
+    }
+    if not smallest["ok"]:
+        error = finalized["error"]
+        smallest["error"] = {
+            **error,
+            "code": _clip(error["code"], 128),
+            "message": _clip(error["message"], 512),
         }
+        return smallest
+
+    warnings = finalized.get("warnings") or []
+    if warnings:
+        kept = _spill(
+            warnings,
+            spill_dir=spill_dir,
+            name_hint=f"{name_hint}-warnings",
+            include_summary=False,
+        )
+        smallest["warnings"] = [
+            f"{len(warnings)} warning(s) did not fit; they are in {kept['path']}"
+        ]
     else:
-        error = finalized.get("error", {})
-        finalized = {
-            "contract": CONTRACT,
-            "ok": False,
-            "operation": str(finalized.get("operation", ""))[:256],
-            "error": {
-                "code": str(error.get("code", "internal_error"))[:128],
-                "message": str(error.get("message", "error"))[:512],
-                "details": receipt,
-            },
-        }
-    return finalized
+        smallest["warnings"] = []
+    smallest["warning_count"] = len(warnings)
+    smallest["dry_run"] = bool(finalized.get("dry_run"))
+    smallest["result"] = finalized["result"]
+    for key in ("status", "invocation_id"):
+        if key in finalized:
+            smallest[key] = _clip(finalized[key], 128)
+    return smallest
+
+
+def finalize(
+    payload: dict[str, Any],
+    *,
+    spill_dir: Path | Callable[[], Path],
+    name_hint: str,
+) -> dict[str, Any]:
+    """Version and bound one complete envelope for process output.
+
+    ``spilled: true`` is set when ``result`` (or ``error.details``) is a receipt
+    for a private file instead of the value itself; see :func:`read_result`.
+    Never raises: a finished change must not turn into a failure here. Pass
+    ``spill_dir`` as a callable when finding the folder can itself fail; it is
+    called only if something has to spill, inside that protection.
+    """
+    completed = complete(payload)
+    try:
+        return _bounded(dict(completed), spill_dir=spill_dir, name_hint=name_hint)
+    except Exception:
+        return _without_payload(completed, "could not be stored")
+
+
+def read_result(source: Mapping[str, Any] | str | bytes) -> Any:
+    """Return the result of one envelope, reading the spill file when needed.
+
+    ``source`` is the envelope as printed (or delivered), parsed or not. A failed
+    envelope raises ``ZcapError`` with its code.
+    """
+    try:
+        payload = json.loads(source) if isinstance(source, str | bytes) else source
+    except ValueError as error:
+        raise ZcapError("not a zcap envelope", code="invalid_input") from error
+    if not isinstance(payload, Mapping) or payload.get("contract") != CONTRACT:
+        raise ZcapError("not a zcap envelope", code="invalid_input")
+    if not payload.get("ok"):
+        detail = payload.get("error") or {}
+        raise ZcapError(
+            str(detail.get("message", "operation failed")),
+            code=str(detail.get("code", "internal_error")),
+        )
+    result = payload.get("result")
+    if not payload.get("spilled"):
+        return result
+    try:
+        data = Path(result["path"]).read_bytes()
+    except (OSError, KeyError, TypeError) as error:
+        raise ZcapError(
+            "the spilled result is no longer available", code="not_found"
+        ) from error
+    if hashlib.sha256(data).hexdigest() != result.get("hash"):
+        raise ZcapError(
+            "the spilled result does not match its receipt", code="internal_error"
+        )
+    return json.loads(data)
+
+
+def write(stream: TextIO, text: str) -> None:
+    """Write output even when the stream's encoding cannot carry all of it."""
+    try:
+        stream.write(text)
+    except UnicodeEncodeError:
+        try:
+            escaped = json.dumps(json.loads(text), separators=(",", ":")) + "\n"
+        except ValueError:
+            encoding = stream.encoding or "ascii"
+            escaped = text.encode(encoding, "replace").decode(encoding)
+        stream.write(escaped)
 
 
 def emit(envelope: dict[str, Any], exit_code: int) -> NoReturn:
     """Write one JSON envelope and terminate with a stable exit code."""
-    print(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")))
+    write(
+        sys.stdout,
+        json.dumps(envelope, ensure_ascii=False, separators=(",", ":")) + "\n",
+    )
     raise SystemExit(exit_code)

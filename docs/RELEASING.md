@@ -8,7 +8,11 @@ validates distributions; it does not publish them automatically.
 1. Bump `[project].version` in `libs/zcap/pyproject.toml` and in each capability
    `pyproject.toml` being released. `zcap.__version__` is read from installed
    distribution metadata, so it must not be edited separately. Update compatible
-   `zcap-python` dependency ranges when a capability's supported framework range changes.
+   `zcap-python` dependency ranges when a capability's supported framework range
+   changes: every tool and the scaffold template declare the same
+   `>=X.Y,<X.(Y+1)`, and `scripts/check_lower_bound.sh` tests the tools on `X.Y.0`.
+   Release `zcap-python` first and wait until PyPI lists it before tagging a tool,
+   and push at most three tags at a time.
 2. Resolve the locked workspace and run the complete canonical validation from
    the repository root:
 

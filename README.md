@@ -35,6 +35,11 @@ zcap list                        # the catalog and what is installed
 zcap install calctl              # install from PyPI, then offer setup and doctor
 ```
 
+Installs from PyPI are not locked: uv picks the newest dependency versions the
+package ranges allow, which CI has not necessarily tested. A checkout install
+(below) pins third-party dependencies to the versions in `uv.lock`, without
+hashes. `uv tool install ./libs/zcap` itself is not pinned either.
+
 To install from a checkout instead (for development, or an unreleased change):
 
 ```bash
@@ -44,8 +49,9 @@ uv tool install ./libs/zcap
 zcap install calctl --from .
 ```
 
-`zcap install` shows the `--from` source and asks you to confirm it. Add `--yes`
-to skip the question, or `--no-setup` to skip the setup offer. You can also run
+`zcap install` shows the `--from` source and asks you to confirm it; a source set
+in `$ZCAP_SOURCE` needs the same confirmation. Add `--yes` to skip the question
+(required without a terminal), or `--no-setup` to skip the setup offer. You can also run
 the two follow-up steps yourself:
 
 ```bash
