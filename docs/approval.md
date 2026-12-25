@@ -100,6 +100,10 @@ With `ask`, the command returns at once. Nothing has run.
 | 6 | `policy_denied` | The rules say `never`, or the rules file is not usable. |
 | 8 | `approval_unavailable` | Not set up, unreachable, too long for one message, or 3 requests of this tool already wait. |
 
+A tool that wraps zcap and translates error codes must pass these four through
+unchanged. If it turns an unknown code into something like `uncertain_outcome`, the
+caller believes that the change may have happened, although nothing has run.
+
 - Nothing runs unless the command is repeated after the approval. Answers are
   read only when a zcap command runs, so the phone may show no reaction until
   then.
