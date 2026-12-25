@@ -17,6 +17,8 @@ tools and the library no longer have to be updated together.
 ### Added
 - zcap-python: A doctor check with one required parameter receives the selected
   configuration, so it can test a login.
+- zcap-python: An unexpected error names the exception type in `suggestion`, and
+  `ZCAP_DEBUG=1` writes its traceback to stderr.
 
 ### Fixed
 - zcap-python: `write_config` stores the real value of a `SecretStr` or `SecretBytes`,

@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import time
+import traceback
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
@@ -102,6 +103,35 @@ def fail(
         "operation": operation,
         "error": detail,
     }
+
+
+def debug_traceback(error: BaseException) -> None:
+    """Write one traceback to stderr when a person set ``ZCAP_DEBUG=1``.
+
+    The exception text can hold a secret, so it goes nowhere else.
+    """
+    if os.environ.get("ZCAP_DEBUG") != "1":
+        return
+    try:
+        write(sys.stderr, "".join(traceback.format_exception(error)))
+    except Exception:
+        pass
+
+
+def unexpected(operation: str, error: BaseException) -> dict[str, Any]:
+    """Build the envelope of an exception nobody handled: its type, not its text."""
+    debug_traceback(error)
+    return fail(
+        operation,
+        ZcapError(
+            "internal error",
+            code="internal_error",
+            suggestion=(
+                f"unexpected {type(error).__name__[:80]}; ZCAP_DEBUG=1 writes the "
+                "traceback to stderr. Check the target before repeating a change"
+            ),
+        ),
+    )
 
 
 def exit_code_for_code(code: str) -> int:

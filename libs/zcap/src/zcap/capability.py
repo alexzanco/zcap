@@ -17,6 +17,7 @@ from zcap.builtins import (
     dispatch_builtin,
     error_result,
     success_result,
+    unexpected_result,
 )
 from zcap.cli import CapabilityCli
 from zcap.commands import Command
@@ -177,10 +178,8 @@ class Capability(CapabilityDeclaration):
             return self.runtime().invoke(normalized)
         except ZcapError as error:
             return error_result(self.capability, request.operation, error)
-        except Exception:
-            return error_result(
-                self.capability, request.operation, RuntimeError("internal error")
-            )
+        except Exception as error:
+            return unexpected_result(self.capability, request.operation, error)
 
     def cli(self) -> CapabilityCli:
         if self._cli is None:

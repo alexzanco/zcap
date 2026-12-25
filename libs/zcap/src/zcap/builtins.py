@@ -104,6 +104,18 @@ def error_result(
     )
 
 
+def unexpected_result(
+    capability: str, operation: str, error: Exception
+) -> InvocationResult:
+    """Wrap an exception nobody handled, without its text."""
+    return finalized_result(
+        capability,
+        operation,
+        envelope.unexpected(operation, error),
+        envelope.EXIT_INTERNAL_ERROR,
+    )
+
+
 def dispatch_builtin(
     command: Command,
     arguments: Mapping[str, Any],

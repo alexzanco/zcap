@@ -73,6 +73,7 @@ def run_doctor(
         except ZcapError as error:
             failure = DoctorCheck("configuration", False, str(error))
         except Exception as error:
+            envelope.debug_traceback(error)
             failure = DoctorCheck(
                 "configuration", False, f"could not load: {type(error).__name__}"
             )

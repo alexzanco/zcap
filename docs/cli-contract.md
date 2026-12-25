@@ -75,10 +75,16 @@ in its declaration. Canonical flags include `--json`, `--limit`, `--dry-run`,
 `--confirmation-id`, `--config`, and `--deliver`; `--max`, `--max-results`,
 `--format`, `--output`, and `--yes` are not public vocabulary.
 
+An exception that nobody handled is `internal_error` with the message
+`internal error`. `suggestion` names the exception type, never its text. A person
+can set `ZCAP_DEBUG=1` to also write the traceback to stderr, before the error
+envelope. The traceback can hold secrets or personal data; it is never put in the
+envelope or the audit log.
+
 Structured errors contain `code` and `message`, plus `valid_values`,
 `suggestion`, and `help_command` whenever trusted declarations or schemas can
 provide them. They never contain tracebacks, raw vendor output, credentials, or
-personal payloads.
+personal payloads. `ZCAP_DEBUG=1` is the one way to print a traceback.
 
 Detailed schema-v4 flags include `input_name` when the public flag differs from the
 canonical operation input field. A transport selecting that command path passes
