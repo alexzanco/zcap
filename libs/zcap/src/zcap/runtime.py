@@ -54,7 +54,7 @@ class InvocationResult:
     envelope: dict[str, Any]
     exit_code: int
     # The same envelope before large values moved to a spill file.
-    unbounded: dict[str, Any] | None = field(default=None, compare=False)
+    unbounded: dict[str, Any] | None = field(default=None, compare=False, repr=False)
 
 
 def finalized_result(
