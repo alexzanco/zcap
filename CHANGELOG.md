@@ -4,12 +4,61 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project is pre-1.0,
 so minor versions may carry breaking changes; these are marked accordingly.
 
-Versions are per-package. `zcap-python` (the `zcap` library) is at `0.7.1`;
-`zcap-mailctl` is at `0.5.0`, `zcap-calctl` and `zcap-taskctl` at `0.4.1`, and
-`zcap-clickupctl` and `zcap-wactl` at `0.2.2`. Entries before 0.6.0 use the old
+Versions are per-package. `zcap-python` (the `zcap` library) is at `0.7.2`;
+`zcap-mailctl` is at `0.6.0`, `zcap-calctl` and `zcap-taskctl` at `0.5.0`, and
+`zcap-clickupctl` and `zcap-wactl` at `0.3.0`. Entries before 0.6.0 use the old
 distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
+
+## zcap-python 0.7.2 / zcap-mailctl 0.6.0 / zcap-calctl 0.5.0 / zcap-taskctl 0.5.0 / zcap-clickupctl 0.3.0 / zcap-wactl 0.3.0 — UNRELEASED
+
+### Security
+- zcap-python: a Google command could run with another account's cached access
+  token when an account name was reused, or after a rejected sign-in. The `gws`
+  directory is now keyed by the credentials, and a new account is verified in a
+  throwaway directory. Nobody has to sign in again; old directories are removed.
+- zcap-python: `GOOGLE_WORKSPACE_CLI_*` variables, `GOOGLE_APPLICATION_CREDENTIALS`
+  and `.env` files no longer override the selected Google account.
+- zcap-mailctl (breaking): `mail apply` sends "unsubscribe" as subject and body of
+  a `mailto` request, never text chosen by the sender. A list that needs its own
+  token will not act on it, so the request is reported as `sent` and counted in
+  `unsubscribe_requests_sent`, not as unsubscribed.
+- zcap-mailctl (breaking): `mail apply` lists every address it blocks in the
+  preview and the result. Senders that do not fit are deferred: not blocked, and
+  their mail is left in place for the next run.
+- zcap-mailctl: a block filter needs exactly one plain, complete From address. A
+  From of `gmail.com` used to block the whole domain.
+- zcap-mailctl: `mail unsubscribe` sends "unsubscribe" when the sender's subject
+  and body are too long to preview.
+
+### Fixed
+- zcap-calctl (breaking): updating or deleting a recurring series needs `--series`,
+  and the preview says whether the whole series or one occurrence is affected.
+- zcap-calctl (breaking): `events list` returns occurrences ordered by start time
+  instead of series with their first-ever start. Results carry
+  `recurring_event_id` and `series_master`.
+- zcap-calctl: retrying a create that already succeeded returns the event instead
+  of `idempotency_conflict`.
+- zcap-calctl, zcap-taskctl: descriptions and notes cut at 1000 characters are
+  marked (`description_truncated`, `notes_truncated`), and an update that shortens
+  the stored text says so in its preview.
+- zcap-clickupctl: `comments list` and `leads export` read all comments, not only
+  the newest 25, and say when they could not.
+- zcap-clickupctl: following the cursor of `leads list`, `tasks list` and
+  `tasks search` returns every row; rows past `--limit` used to be skipped.
+- zcap-wactl (breaking): a chat is opened only when exactly one title matches,
+  including case. The first search result used to be opened, marked read and
+  returned under the requested name. `numbers check` accepts only phone numbers.
+
+### Added
+- zcap-calctl: `events get`, with `--full-description`.
+- zcap-taskctl: `tasks get --full-notes`.
+- zcap-clickupctl: `comments list --cursor`.
+
+### Changed
+- zcap-python: `run_gws` runs `gws` inside its own directory; pass absolute paths.
+- Every tool requires `zcap-python>=0.7.2,<1`.
 
 ## zcap-python 0.7.1 / zcap-mailctl 0.5.0 / zcap-calctl 0.4.1 / zcap-taskctl 0.4.1 / zcap-clickupctl 0.2.2 / zcap-wactl 0.2.2 — 2026-12-25
 
