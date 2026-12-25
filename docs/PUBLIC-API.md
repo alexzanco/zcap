@@ -100,6 +100,7 @@ receives the `CapabilityConfiguration` selected by `doctor --config`; a check
 without one is called with no arguments. A check must change nothing and must not
 put a secret in `detail`. If the configuration is missing or invalid, `doctor`
 reports a failed `configuration` check and does not run the checks that need it.
+A check that raises counts as failed under its function name, and the others still run.
 
 ### `zcap.envelope`
 

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from pydantic import BaseModel, SecretStr
 
 from zcap import Capability, CapabilityConfiguration, OperationRequest
 from zcap.config import write_config
-from zcap.doctor import DoctorCheck
+from zcap.doctor import DoctorCheck, run_doctor
+from zcap.errors import VendorUnavailable
 
 from .test_setup import isolated_homes  # noqa: F401
 
@@ -103,3 +106,22 @@ def test_a_configuration_with_defaults_needs_no_file(isolated_homes):  # noqa: F
     assert result.exit_code == 0
     assert set(result.envelope["result"]["checks"]) == {"region"}
     assert not isolated_homes.exists()
+
+
+def test_a_raising_check_fails_alone_and_hides_its_message():
+    def login() -> DoctorCheck:
+        raise RuntimeError("token canary-secret refused")
+
+    def refused() -> DoctorCheck:
+        raise VendorUnavailable("service not reachable")
+
+    result = run_doctor(
+        "examplectl", [login, refused, lambda: DoctorCheck("other", True, "fine")]
+    )
+
+    checks = result.envelope["result"]["checks"]
+    assert checks["login"] == {"ok": False, "detail": "check raised RuntimeError"}
+    assert checks["refused"] == {"ok": False, "detail": "service not reachable"}
+    assert checks["other"]["ok"] is True
+    assert "canary-secret" not in json.dumps(result.envelope)
+    assert result.exit_code == 7

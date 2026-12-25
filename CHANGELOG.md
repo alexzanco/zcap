@@ -35,6 +35,8 @@ tools and the library no longer have to be updated together.
 - zcap-python: An error about a broken configuration file no longer quotes its content.
 - zcap-python: `doctor` no longer reports a tool as healthy when its configuration is
   missing but required, or invalid.
+- zcap-python: A doctor check that raises fails alone. Before, `doctor` lost the results
+  of all checks.
 
 ## zcap-python 1.0.0rc1 — 2026-12-25
 

@@ -53,6 +53,19 @@ def _wants_configuration(check: Callable[..., object]) -> bool:
     return len(required) == 1
 
 
+def _run_check(check: Callable[..., DoctorCheck], *arguments: object) -> DoctorCheck:
+    """Run one check. If it raises, only this check fails."""
+    try:
+        return check(*arguments)
+    except ZcapError as error:
+        detail = str(error)
+    except Exception as error:
+        # The message may hold a secret, so only the type is reported.
+        envelope.debug_traceback(error)
+        detail = f"check raised {type(error).__name__}"
+    return DoctorCheck(getattr(check, "__name__", "check"), False, detail)
+
+
 def run_doctor(
     capability: str,
     checks: Sequence[Callable[..., DoctorCheck]],
@@ -80,9 +93,9 @@ def run_doctor(
     results = []
     for check in checks:
         if configuration is None or not _wants_configuration(check):
-            results.append(check())
+            results.append(_run_check(check))
         elif loaded is not None:
-            results.append(check(loaded))
+            results.append(_run_check(check, loaded))
     if failure is not None:
         results.append(failure)
     all_ok = all(check.ok for check in results)
