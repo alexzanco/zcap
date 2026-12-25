@@ -259,8 +259,9 @@ def fit_page(
     ``count`` rows, or ``None`` when nothing follows them. The result is
     the list result of the CLI contract: ``key`` (the rows), ``total`` (the rows
     on this page), ``truncated``, ``next_cursor``, ``hint`` (``None`` on the last
-    page) and the fields of ``extra``. Rows must be plain JSON values in their final form. One row is always kept, so that paging
-    advances; if that row alone is too large, the result spills as usual.
+    page) and the fields of ``extra``. Rows must be plain JSON values in their
+    final form. One row is always kept, so that paging advances; if that row
+    alone is too large, the result spills as usual.
     """
     extra = dict(extra or {})
     own = {"total", "truncated", "next_cursor", "hint"}

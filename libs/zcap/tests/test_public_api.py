@@ -20,8 +20,8 @@ from zcap import (
     __version__,
     check_binary,
     check_importable,
-    read_result,
     fit_page,
+    read_result,
     register_google_onboarding,
 )
 
