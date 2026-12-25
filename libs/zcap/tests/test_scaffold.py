@@ -33,6 +33,7 @@ def test_new_none_renders_a_complete_capability(tmp_path, monkeypatch, capsys):
         if path.is_file()
     }
     assert set(generated) == {
+        "LICENSE",
         "SETUP.md",
         "config.example.yaml",
         "pyproject.toml",

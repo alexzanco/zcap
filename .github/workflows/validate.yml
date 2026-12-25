@@ -44,6 +44,9 @@ jobs:
           uv build --package zcap-clickupctl --out-dir "$RUNNER_TEMP/build"
           uv build --package zcap-wactl --out-dir "$RUNNER_TEMP/build"
 
+      - name: Check that every distribution ships its license
+        run: python3 scripts/check_dist_licenses.py "$RUNNER_TEMP/build"
+
       - name: Smoke-test standalone scaffold
         run: |
           mkdir -p "$RUNNER_TEMP/consumer"
