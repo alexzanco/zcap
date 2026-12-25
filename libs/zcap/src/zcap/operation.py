@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import BaseModel, SecretBytes, SecretStr, ValidationError
 
 from zcap import audit, envelope
-from zcap.errors import UncertainOutcome, ZcapError
+from zcap.errors import UncertainOutcome, VendorUnavailable, ZcapError
 
 type JSONValue = (
     None | bool | int | float | str | list["JSONValue"] | dict[str, "JSONValue"]
@@ -556,9 +556,11 @@ class OperationRegistry:
             except Exception:
                 pass
             # The library cannot know how far a change got, so no error raised
-            # while executing one may tell the caller to retry.
+            # while executing one may tell the caller to retry, unless the author
+            # states that nothing was applied.
             if (
                 operation.mutates
+                and not (isinstance(error, VendorUnavailable) and error.not_applied)
                 and isinstance(error, ZcapError)
                 and error.code in envelope.RETRYABLE_CODES
             ):

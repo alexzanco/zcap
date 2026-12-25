@@ -19,6 +19,9 @@ tools and the library no longer have to be updated together.
   configuration, so it can test a login.
 - zcap-python: An unexpected error names the exception type in `suggestion`, and
   `ZCAP_DEBUG=1` writes its traceback to stderr.
+- zcap-python: `VendorUnavailable(..., not_applied=True)` states that a change was certainly
+  not applied. It then stays `vendor_unavailable` and retryable. Without it, a change is
+  still `uncertain_outcome`.
 
 ### Changed
 - zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
