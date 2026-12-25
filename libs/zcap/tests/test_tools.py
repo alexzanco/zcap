@@ -213,8 +213,29 @@ def test_zcap_source_env_selects_checkout_without_flag(monkeypatch):
     monkeypatch.setenv("ZCAP_SOURCE", str(REPO))
     runner = FakeRunner()
     io, _ = make_io(interactive=False)
-    tools.install("calctl", runner=runner, io=io)
+    tools.install("calctl", assume_yes=True, runner=runner, io=io)
     assert any(c[:2] == ["uv", "build"] for c in runner.calls)
+
+
+@pytest.mark.parametrize(
+    "source", [str(REPO), "git+https://example.test/other.git", "/tmp/x.whl"]
+)
+def test_zcap_source_env_needs_the_same_confirmation_as_from(
+    monkeypatch, tmp_path, source
+):
+    if source.endswith(".whl"):
+        source = str(tmp_path / "zcap_calctl-9-py3-none-any.whl")
+        Path(source).write_text("")
+    monkeypatch.setenv("ZCAP_SOURCE", source)
+    runner = FakeRunner()
+    io, out = make_io(interactive=False)
+
+    with pytest.raises(tools.ToolsError, match="not confirmed"):
+        tools.install("calctl", runner=runner, io=io)
+
+    assert runner.mutating() == []
+    assert not any(c[:2] == ["uv", "build"] for c in runner.calls)
+    assert any("ZCAP_SOURCE" in line for line in out)
 
 
 def test_wheel_source_reuses_deployment_siblings(tmp_path):

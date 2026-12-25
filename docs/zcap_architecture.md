@@ -113,7 +113,7 @@ sequenceDiagram
 1.  **Read (`Operation.read`):** No state changes, no audit record for started stage, bypasses confirmations.
 2.  **Mutation (`Operation.mutation`):** Immediate state modifications. Records `started` and `terminal` events in the audit log.
 3.  **Confirmed Mutation (`Operation.confirmed_mutation`):** Designed for destructive or high-risk changes (e.g., unsubscribing, applying email triage, creating/deleting events). 
-    *   **Phase 1 (Prepare):** Reads state, evaluates changes, and generates a JSON `preview` and `fingerprint`. Returns a unique `confirmation_id` derived from hashing the operation, args, preview, and fingerprint.
+    *   **Phase 1 (Prepare):** Reads state, evaluates changes, and generates a JSON `preview` and `fingerprint`. Returns a unique `confirmation_id` derived from hashing the operation, args, preview, fingerprint, and a digest of the configuration. It detects change; it is not proof of approval.
     *   **Phase 2 (Execute):** The user/agent must pass the generated `--confirmation-id`. If the ID matches, the operation runs. If the underlying state shifts between Phase 1 and 2, the `fingerprint` will mismatch, generating a new `confirmation_id` and aborting execution.
 
 ---

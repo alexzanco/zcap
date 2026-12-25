@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, SecretBytes, SecretStr, ValidationError
 
 from zcap import audit, envelope
-from zcap.errors import ZcapError
+from zcap.errors import UncertainOutcome, ZcapError
 
 type JSONValue = (
     None | bool | int | float | str | list["JSONValue"] | dict[str, "JSONValue"]
@@ -106,6 +106,22 @@ def _argument_preview(
     return preview
 
 
+def _canonical_value(value: object) -> object:
+    if isinstance(value, set | frozenset):
+        return sorted(value, key=repr)
+    if isinstance(value, SecretStr | SecretBytes):
+        value = value.get_secret_value()
+    return str(value)
+
+
+def _configuration_digest(configuration: BaseModel) -> str:
+    """A one-way digest of every configured value; no value can be read back."""
+    canonical = json.dumps(
+        configuration.model_dump(), default=_canonical_value, sort_keys=True
+    ).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def _confirmation_id(
     *,
     capability: str,
@@ -114,6 +130,7 @@ def _confirmation_id(
     args: BaseModel,
     preview: JSONValue,
     fingerprint: JSONValue,
+    configuration_digest: str | None = None,
 ) -> str:
     artifact = {
         "contract": "zcap-prepared-operation.v2",
@@ -123,6 +140,7 @@ def _confirmation_id(
         "arguments": args.model_dump(mode="json"),
         "preview": preview,
         "fingerprint": fingerprint,
+        "configuration_digest": configuration_digest,
     }
     canonical = json.dumps(
         artifact,
@@ -130,7 +148,7 @@ def _confirmation_id(
         ensure_ascii=False,
         separators=(",", ":"),
         sort_keys=True,
-    ).encode()
+    ).encode("utf-8", "surrogatepass")
     # Lowercase RFC 4648 base32 (a-z, 2-7): never starts with "-", so the id is
     # safe as a separate argv token (`--confirmation-id <id>`) and in shells.
     return (
@@ -322,8 +340,13 @@ class OperationRegistry:
         config_name: str,
         dry_run: bool,
         confirmation_id: str | None,
+        configuration: BaseModel | None = None,
     ) -> dict[str, Any]:
-        """Validate, prepare, confirm, dispatch, and audit one operation."""
+        """Validate, prepare, confirm, dispatch, and audit one operation.
+
+        The confirmation id covers ``configuration``. It shows that nothing
+        changed since the preview; it is not proof that anyone approved it.
+        """
         operation = self._operations.get(name)
         if operation is None:
             self._record(
@@ -393,6 +416,11 @@ class OperationRegistry:
             ) from error
 
         invocation_id = str(uuid4())
+        digest = (
+            _configuration_digest(configuration)
+            if operation.requires_confirmation and configuration is not None
+            else None
+        )
         prepared = operation._prepare(args) if operation.requires_confirmation else None
         current_confirmation_id = (
             _confirmation_id(
@@ -402,6 +430,7 @@ class OperationRegistry:
                 args=args,
                 preview=prepared.preview,
                 fingerprint=prepared.fingerprint,
+                configuration_digest=digest,
             )
             if prepared is not None
             else None
@@ -506,7 +535,7 @@ class OperationRegistry:
                     if isinstance(dispatched, OperationOutcome)
                     else OperationOutcome(dispatched)
                 )
-        except Exception:
+        except Exception as error:
             try:
                 self._record(
                     name,
@@ -521,10 +550,42 @@ class OperationRegistry:
                 )
             except Exception:
                 pass
+            # The library cannot know how far a change got, so no error raised
+            # while executing one may tell the caller to retry.
+            if (
+                operation.mutates
+                and isinstance(error, ZcapError)
+                and error.code in envelope.RETRYABLE_CODES
+            ):
+                raise UncertainOutcome(
+                    f"{error}; the change may have been applied",
+                    suggestion="check the target before running the command again",
+                    help_command=error.help_command,
+                ) from error
             raise
 
         if outcome.status not in self._outcome_statuses:
-            raise ValueError(f"invalid operation outcome status: {outcome.status}")
+            try:
+                self._record(
+                    name,
+                    config_name=config_name,
+                    mutates=operation.mutates,
+                    dry_run=False,
+                    confirmation_matched=matched,
+                    status="error",
+                    detail={**detail, "outcome_status": str(outcome.status)[:64]},
+                    invocation_id=invocation_id if operation.mutates else None,
+                    stage="terminal" if operation.mutates else None,
+                )
+            except Exception:
+                pass
+            message = f"invalid operation outcome status: {str(outcome.status)[:64]}"
+            if not operation.mutates:
+                raise ZcapError(message, code="internal_error")
+            raise UncertainOutcome(
+                f"the operation ran but reported an {message}",
+                suggestion="check the target before running the command again",
+            )
         serialized_result = outcome.result
         if operation.result_model is not None:
             try:

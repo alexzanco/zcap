@@ -5,7 +5,14 @@ from importlib.metadata import version
 from zcap.capability import Capability
 from zcap.declare import CapabilityDeclaration, CliFlag, CliValue
 from zcap.doctor import check_binary, check_importable
-from zcap.errors import ConfigError, VendorError, VendorUnavailable, ZcapError
+from zcap.envelope import read_result
+from zcap.errors import (
+    ConfigError,
+    UncertainOutcome,
+    VendorError,
+    VendorUnavailable,
+    ZcapError,
+)
 from zcap.operation import ExecutionContext, OperationOutcome, PreparedOperation
 from zcap.runtime import (
     CapabilityConfiguration,
@@ -33,6 +40,8 @@ __all__ = [
     "VendorError",
     "VendorUnavailable",
     "ConfigError",
+    "UncertainOutcome",
+    "read_result",
     "check_binary",
     "check_importable",
     "register_google_onboarding",

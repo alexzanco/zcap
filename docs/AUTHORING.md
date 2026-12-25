@@ -169,8 +169,15 @@ The real outputs below trim only the generated confirmation and invocation value
 {"contract":"zcap.v3","ok":true,"operation":"greetings.create","result":{"created":"World"},"warnings":[],"dry_run":false,"status":"ok","invocation_id":"<generated>"}
 ```
 
-Changing an argument, preview, or fingerprint changes the confirmation ID. The ID
-binds the prepared artifact; it is not approval or authorization by itself.
+Changing an argument, preview, fingerprint, or configuration value changes the
+confirmation ID. The ID is a check that nothing changed since the preview; it is
+not proof that anyone approved the change.
+
+Errors raised while a mutation executes are never reported as retryable: a
+`VendorUnavailable` there becomes `uncertain_outcome`, because the library cannot
+know how far the change got. Raise `UncertainOutcome` yourself when you know that
+a write may have been applied. Read another envelope's result with
+`zcap.read_result`, which follows `spilled: true` receipts.
 
 ## 5. Arguments
 

@@ -7,12 +7,16 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from zcap import config, envelope
+from zcap import envelope
 from zcap.agent_context import generate_agent_context
 from zcap.commands import Command, Option
 from zcap.doctor import run_doctor
 from zcap.errors import ConfigError, ZcapError
-from zcap.runtime import CapabilityRuntime, InvocationResult
+from zcap.runtime import (
+    CapabilityRuntime,
+    InvocationResult,
+    finalized_result,
+)
 
 
 class _BuiltinArgs(BaseModel):
@@ -83,24 +87,21 @@ def builtin_commands(capability: str) -> tuple[Command, ...]:
 
 def success_result(capability: str, operation: str, value: object) -> InvocationResult:
     """Wrap a successful value in the shared finalized invocation envelope."""
-    payload = envelope.finalize(
-        envelope.ok(operation, value),
-        spill_dir=config.state_dir(capability) / "results",
-        name_hint=operation,
+    return finalized_result(
+        capability, operation, envelope.ok(operation, value), envelope.EXIT_OK
     )
-    return InvocationResult(payload, envelope.EXIT_OK)
 
 
 def error_result(
     capability: str, operation: str, error: ZcapError | Exception
 ) -> InvocationResult:
     """Wrap an error in the shared finalized invocation envelope."""
-    payload = envelope.finalize(
+    return finalized_result(
+        capability,
+        operation,
         envelope.fail(operation, error),
-        spill_dir=config.state_dir(capability) / "results",
-        name_hint=operation,
+        envelope.exit_code_for(error),
     )
-    return InvocationResult(payload, envelope.exit_code_for(error))
 
 
 def dispatch_builtin(

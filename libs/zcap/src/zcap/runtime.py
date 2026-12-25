@@ -53,6 +53,24 @@ class InvocationResult:
 
     envelope: dict[str, Any]
     exit_code: int
+    # The same envelope before large values moved to a spill file.
+    unbounded: dict[str, Any] | None = field(default=None, compare=False, repr=False)
+
+
+def finalized_result(
+    capability: str, name_hint: str, response: dict[str, Any], exit_code: int
+) -> InvocationResult:
+    """Finalize one response and keep the exit code consistent with it."""
+    unbounded = envelope.complete(response)
+    finalized = envelope.finalize(
+        unbounded,
+        # Lazy: creating the state folder can fail after a change has run.
+        spill_dir=lambda: config.state_dir(capability) / "results",
+        name_hint=name_hint,
+    )
+    if response.get("ok") and not finalized["ok"]:
+        exit_code = envelope.EXIT_INTERNAL_ERROR
+    return InvocationResult(finalized, exit_code, unbounded)
 
 
 class CapabilityRuntime:
@@ -107,13 +125,15 @@ class CapabilityRuntime:
     def invoke(self, request: OperationRequest) -> InvocationResult:
         """Run the complete in-process lifecycle and return before emitting."""
         try:
-            registry = self._registry_factory(self._configuration(request))
+            configuration = self._configuration(request)
+            registry = self._registry_factory(configuration)
             response = registry.invoke(
                 request.operation,
                 raw_args=dict(request.raw_args),
                 config_name=request.config_name,
                 dry_run=request.dry_run,
                 confirmation_id=request.confirmation_id,
+                configuration=configuration.value,
             )
             if response.get("ok"):
                 status = str(response.get("status", "ok"))
@@ -132,12 +152,9 @@ class CapabilityRuntime:
             )
             exit_code = envelope.EXIT_INTERNAL_ERROR
 
-        finalized = envelope.finalize(
-            response,
-            spill_dir=config.state_dir(self._capability) / "results",
-            name_hint=request.operation,
+        return finalized_result(
+            self._capability, request.operation, response, exit_code
         )
-        return InvocationResult(finalized, exit_code)
 
     def available_configuration_names(self) -> list[str]:
         """Return safe names without loading configuration values."""

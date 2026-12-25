@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import time
 
 import pytest
 
@@ -74,26 +76,37 @@ def test_bound_spills_large_payload_with_recoverable_receipt(tmp_path) -> None:
     assert spilled.stat().st_mode & 0o777 == 0o600
 
 
-def test_finalize_retains_the_newest_100_regular_automatic_spills(tmp_path) -> None:
-    receipts = []
-    for index in range(102):
-        finalized = finalize(
-            ok("things.get", {"value": f"{index}:" + "x" * 5000}),
-            spill_dir=tmp_path,
-            name_hint="things.get",
-        )
-        receipts.append(tmp_path / finalized["result"]["path"].split("/")[-1])
-
-    finalize(
-        ok("things.get", {"value": "trigger:" + "x" * 5000}),
+def _spill_one(tmp_path, label: str):
+    finalized = finalize(
+        ok("things.get", {"value": label + "x" * 5000}),
         spill_dir=tmp_path,
         name_hint="things.get",
     )
+    return tmp_path / finalized["result"]["path"].split("/")[-1]
 
-    retained = [path for path in tmp_path.iterdir() if path.is_file()]
-    assert len(retained) == 100
+
+def _age(path, seconds: float) -> None:
+    then = time.time() - seconds
+    os.utime(path, (then, then))
+
+
+def test_finalize_prunes_spills_by_age_not_by_count(tmp_path) -> None:
+    receipts = [_spill_one(tmp_path, f"{index}:") for index in range(130)]
+
+    assert all(path.exists() for path in receipts)
+
+    _age(receipts[0], 8 * 24 * 3600)
+    _age(receipts[1], 24 * 3600 - 60)
+    _age(receipts[2], 6 * 24 * 3600)
+    unrelated = tmp_path / "notes.json"
+    unrelated.write_text("{}")
+    _age(unrelated, 30 * 24 * 3600)
+    _spill_one(tmp_path, "trigger:")
+
     assert not receipts[0].exists()
-    assert not receipts[1].exists()
+    assert receipts[1].exists()
+    assert receipts[2].exists()
+    assert unrelated.exists()
 
 
 def test_finalize_does_not_follow_or_remove_spill_directory_symlinks(tmp_path) -> None:
