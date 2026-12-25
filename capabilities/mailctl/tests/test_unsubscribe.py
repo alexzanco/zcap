@@ -4,6 +4,7 @@ import base64
 import urllib.error
 import urllib.request
 from email import message_from_bytes
+from email.policy import default
 
 import pytest
 
@@ -231,3 +232,42 @@ def test_run_batch_continues_after_endpoint_error(monkeypatch) -> None:
     assert done == 1
     assert errors == ["unsubscribe bad: endpoint failed"]
     assert deferred == []
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "mailto:one@example.test,two@example.test",
+        "mailto:one@example.test%2Ctwo@example.test",
+        "mailto:one@example.test%3Btwo@example.test",
+        "mailto:Name%20%3Cone@example.test%3E",
+        "mailto:?subject=bye",
+        "mailto:one@example.test?cc=two@example.test",
+        "mailto:one@example.test?bcc=two@example.test",
+        "mailto:one@example.test?to=two@example.test",
+        "mailto:one@example.test?%63c=two@example.test",
+        "mailto:one@example.test?in-reply-to=x",
+        "mailto:one@example.test?subject=a&subject=b",
+        "mailto:one@example.test?subject=a%0D%0ABcc:%20two@example.test",
+        "mailto:one@example.test?subject=a%E2%80%A8b",
+        "mailto:one@example.test?subject=%3D%3Futf-8%3Fq%3Fhidden%3F%3D",
+        "mailto:one@example.test?subject=" + "s" * 201,
+        "mailto:one@example.test?body=" + "b" * 1001,
+        "mailto:one@example.test?body=a%00b",
+        "mailto:one@example.test?body=%FF",
+    ],
+)
+def test_mailto_message_refuses_unsafe_targets(uri) -> None:
+    with pytest.raises(ValueError):
+        unsubscribe.mailto_message(uri)
+
+
+def test_mailto_message_keeps_a_legitimate_token_subject_exactly() -> None:
+    token = "unsubscribe+AbC+9f8e7d6c5b4a" + "x" * 120
+    raw = unsubscribe.mailto_message(
+        f"mailto:leave+{token[:20]}@lists.example.test?subject={token}"
+    )
+    parsed = message_from_bytes(base64.urlsafe_b64decode(raw), policy=default)
+
+    assert parsed["To"] == f"leave+{token[:20]}@lists.example.test"
+    assert parsed["Subject"] == token

@@ -100,6 +100,10 @@ def _prepare_unsubscribe(
     else:
         raise ValueError("message has no supported List-Unsubscribe target")
 
+    preview = f"would attempt {method} unsubscribe for message {args.message_id}"
+    if method == "mailto":
+        preview += f": {unsubscribe.parse_mailto(target).describe()}"
+
     def execute(_context: ExecutionContext) -> OperationOutcome:
         timeout = args.timeout or account.unsubscribe_timeout_seconds
         if method == "one-click":
@@ -119,7 +123,7 @@ def _prepare_unsubscribe(
         )
 
     return PreparedOperation(
-        preview=(f"would attempt {method} unsubscribe for message {args.message_id}"),
+        preview=preview,
         fingerprint={
             "message_id": args.message_id,
             "method": method,

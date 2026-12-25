@@ -8,11 +8,44 @@ because contacting the endpoint confirms that the mailbox is live.
 from __future__ import annotations
 
 import base64
+import json
+import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 from email.message import EmailMessage
+
+from zcap.errors import ConfigError
+
+MAX_ADDRESS_LENGTH = 254
+MAX_SUBJECT_LENGTH = 200
+MAX_BODY_LENGTH = 1000
+
+_ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_ADDRESS = re.compile(rf"{_ATOM}(?:\.{_ATOM})*@(?:{_LABEL}\.)+{_LABEL}")
+
+
+class UnsubscribeRefused(ConfigError, ValueError):
+    """A header-supplied unsubscribe target that must not be acted on."""
+
+
+@dataclass(frozen=True)
+class MailtoTarget:
+    """The complete, validated message a mailto target asks to have sent."""
+
+    recipient: str
+    subject: str
+    body: str
+
+    def describe(self) -> str:
+        return (
+            f"send an email to {self.recipient} with subject "
+            f"{json.dumps(self.subject, ensure_ascii=False)} and body "
+            f"{json.dumps(self.body, ensure_ascii=False)}"
+        )
 
 
 class GmailAdapter:
@@ -128,18 +161,74 @@ def one_click(url: str, timeout: float) -> None:
         pass
 
 
+def _decode(value: str) -> str:
+    try:
+        return urllib.parse.unquote(value, errors="strict")
+    except UnicodeDecodeError as error:
+        raise UnsubscribeRefused("mailto target is not valid UTF-8") from error
+
+
+def parse_mailto(uri: str) -> MailtoTarget:
+    """Parse an RFC 6068 target, accepting only one recipient, subject and body.
+
+    The header is written by the sender, so everything is percent-decoded first
+    and checked afterwards. ``+`` is literal in mailto URIs.
+    """
+    scheme, _, rest = uri.partition(":")
+    if scheme.lower() != "mailto" or "#" in rest:
+        raise UnsubscribeRefused("invalid mailto target")
+    path, _, query = rest.partition("?")
+    recipient = _decode(path)
+    if "," in recipient or ";" in recipient:
+        raise UnsubscribeRefused("mailto target must name exactly one recipient")
+    if (
+        len(recipient) > MAX_ADDRESS_LENGTH
+        or "=?" in recipient
+        or _ADDRESS.fullmatch(recipient) is None
+    ):
+        raise UnsubscribeRefused("invalid mailto recipient")
+
+    fields: dict[str, str] = {}
+    for item in query.split("&"):
+        if not item:
+            continue
+        name, _, value = item.partition("=")
+        name = _decode(name).lower()
+        if name not in {"subject", "body"} or name in fields:
+            raise UnsubscribeRefused(
+                "mailto target may set only one subject and one body"
+            )
+        fields[name] = _decode(value)
+
+    subject = fields.get("subject", "unsubscribe")
+    # "=?" starts a MIME encoded word, which would be shown to the recipient as
+    # different text from the one previewed here.
+    if (
+        len(subject) > MAX_SUBJECT_LENGTH
+        or not subject.isprintable()
+        or "=?" in subject
+    ):
+        raise UnsubscribeRefused(
+            f"mailto subject must be one line of at most {MAX_SUBJECT_LENGTH} "
+            "characters"
+        )
+    body = fields.get("body", "unsubscribe")
+    if len(body) > MAX_BODY_LENGTH or not all(
+        char.isprintable() or char in "\r\n\t" for char in body
+    ):
+        raise UnsubscribeRefused(
+            f"mailto body must be plain text of at most {MAX_BODY_LENGTH} characters"
+        )
+    return MailtoTarget(recipient, subject, body)
+
+
 def mailto_message(uri: str) -> str:
     """Build a Gmail API raw message for an RFC 2369 mailto target."""
-    parsed = urllib.parse.urlsplit(uri)
-    recipient = urllib.parse.unquote(parsed.path)
-    query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-    if not recipient or "\r" in recipient or "\n" in recipient:
-        raise ValueError("invalid mailto recipient")
-
+    target = parse_mailto(uri)
     message = EmailMessage()
-    message["To"] = recipient
-    message["Subject"] = query.get("subject", ["unsubscribe"])[0]
-    message.set_content(query.get("body", ["unsubscribe"])[0])
+    message["To"] = target.recipient
+    message["Subject"] = target.subject
+    message.set_content(target.body)
     return base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
 
 
