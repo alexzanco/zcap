@@ -32,9 +32,35 @@ class VendorError(ZcapError):
 
 
 class VendorUnavailable(ZcapError):
-    """A vendor tool could not be invoked."""
+    """A vendor tool could not be invoked.
+
+    ``not_applied=True`` is the author's statement that the change was certainly
+    not applied: the request was never sent, or the service says it did not
+    process it. A change then stays ``vendor_unavailable`` and retryable instead
+    of becoming ``uncertain_outcome``. Never set it after a timeout or a
+    connection lost after sending.
+    """
 
     code = "vendor_unavailable"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        not_applied: bool = False,
+        code: str | None = None,
+        valid_values: list[str] | None = None,
+        suggestion: str | None = None,
+        help_command: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            code=code,
+            valid_values=valid_values,
+            suggestion=suggestion,
+            help_command=help_command,
+        )
+        self.not_applied = not_applied
 
 
 class UncertainOutcome(ZcapError):

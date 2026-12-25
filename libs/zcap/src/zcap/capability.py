@@ -61,8 +61,10 @@ class Capability(CapabilityDeclaration):
         config_summary: Callable[[BaseModel], dict[str, object]] | None = None,
         onboarding_config: Callable[[], BaseModel] | None = None,
         exit_codes: Mapping[str, int] | None = None,
+        errors_to_stdout: bool = False,
     ) -> None:
         super().__init__(capability)
+        self._errors_to_stdout = errors_to_stdout
         self._config_schema = config
         self._description = description
         self._doctor_checks = tuple(doctor_checks)
@@ -193,6 +195,7 @@ class Capability(CapabilityDeclaration):
                     f"{self.capability} setup"
                 ),
                 outcome_exit_codes=self._outcome_exit_codes,
+                errors_to_stdout=self._errors_to_stdout,
             )
         return self._cli
 
@@ -209,7 +212,8 @@ class Capability(CapabilityDeclaration):
                     "setup",
                     ConfigError("unknown setup argument"),
                 )
-                sys.stderr.write(
+                stream = sys.stdout if self._errors_to_stdout else sys.stderr
+                stream.write(
                     json.dumps(
                         result.envelope,
                         ensure_ascii=False,

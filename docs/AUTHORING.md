@@ -103,6 +103,17 @@ stores the real value in the private file, and the value stays hidden in
 summaries and `repr`. A file that holds `**********` instead of a secret is
 refused: run setup again.
 
+Two variables override the XDG folders for every zcap tool:
+
+| Variable | Overrides | Default |
+| --- | --- | --- |
+| `ZCAP_CONFIG_HOME` | `XDG_CONFIG_HOME` | `~/.config` |
+| `ZCAP_STATE_HOME` | `XDG_STATE_HOME` | `~/.local/state` |
+
+A tool reads `$ZCAP_CONFIG_HOME` first, so a variable left in the environment
+selects other configurations, audit logs and result files. `ZCAP_DEBUG=1` writes
+tracebacks to stderr. A traceback can hold secrets.
+
 ## 4. The three operation modes
 
 - `@capability.read` is for operations that do not change state.
@@ -185,6 +196,59 @@ Errors raised while a mutation executes are never reported as retryable: a
 know how far the change got. Raise `UncertainOutcome` yourself when you know that
 a write may have been applied. Read another envelope's result with
 `zcap.read_result`, which follows `spilled: true` receipts.
+
+### A change that was certainly not applied
+
+Say so with `not_applied=True`:
+
+```python
+raise VendorUnavailable("connection refused", not_applied=True)
+```
+
+The change then stays `vendor_unavailable`, exit 7, with `retryable: true`. Use it
+only when the request was never sent (the name did not resolve, the connection
+was refused) or the service documents that it did not process it (often 429).
+Never use it after a timeout or after a connection lost once sending had begun.
+It speaks for the whole operation: if an earlier write of the same `execute`
+went through, do not use it. An error raised while preparing a confirmed
+mutation needs no flag, because nothing has run yet.
+
+### HTTP results and error codes
+
+| HTTP result | A read raises | A change raises |
+| --- | --- | --- |
+| Not sent: DNS failure, connection refused | `VendorUnavailable` | `VendorUnavailable(..., not_applied=True)` |
+| Timeout, or connection lost after sending | `VendorUnavailable` | `UncertainOutcome` |
+| 2xx with a body you cannot read | `VendorError` | `UncertainOutcome` |
+| 3xx that you do not follow | `VendorError` | `UncertainOutcome` |
+| 400 or 422 on input the tool had validated | `VendorError` | `VendorError` |
+| 401 or 403 | `ConfigError`, pointing to setup | `ConfigError`, pointing to setup |
+| 404 for the item the caller named | `ZcapError(code="not_found")` | `ZcapError(code="not_found")` |
+| 404 for a list or create address | `VendorError` | `VendorError` |
+| 408 | `VendorUnavailable` | `UncertainOutcome` |
+| 409 or 412 | `VendorError` | `VendorError` |
+| 429 | `VendorUnavailable` | `VendorUnavailable(..., not_applied=True)` if the service did not process it, else `UncertainOutcome` |
+| 5xx | `VendorUnavailable` | `UncertainOutcome` |
+
+`invalid_input` tells the caller to change its arguments. A 400 on input that
+passed your own validation is not the caller's mistake, so it is `vendor_error`.
+If the service is the only one that can judge a value, and it names that value,
+`invalid_input` is right. The table assumes that a 4xx answer means the service
+changed nothing. Check this for your service.
+
+### Where errors go
+
+| Envelope | Stream | Exit code |
+| --- | --- | --- |
+| Success and dry run | stdout | 0 |
+| `confirmation_required` | stdout | 4 |
+| Every other error | stderr | see the [table](cli-contract.md#exit-codes) |
+| A failed `doctor`, or a status with a declared exit code | stderr | not 0 |
+
+With `Capability(..., errors_to_stdout=True)` all of these go to stdout, so every
+command prints one JSON object there. `--help` still prints text, the interactive
+`setup` prints text for its person, and a process that is killed or interrupted
+prints nothing: treat no output from a change as uncertain.
 
 ## 5. Arguments
 
@@ -279,6 +343,49 @@ terminal input. Project capability-owned identifiers and bounded counts instead.
 Large normal results are moved to a private digest-named result file by the shared
 envelope finalizer.
 
+### Large output and lists
+
+An envelope is at most 4096 bytes. A larger one gets `spilled: true` and points
+to a private file, kept for at least 7 days:
+
+- Success: the whole `result` is replaced by `{path, hash, bytes}`. Every field
+  moves to the file, `next_cursor` and `confirmation_id` included.
+- Error: the envelope keeps `code`, `message` (cut to 512 characters),
+  `retryable`, `confirmation_id` and a `details` receipt. `preview`,
+  `valid_values`, `suggestion` and `help_command` are only in the file.
+- If it is still too large, `warnings` move to a file too and `warning_count`
+  says how many there were.
+
+For a list, return `fit_page`. It keeps as many rows as fit inline and asks you
+for the cursor that follows them:
+
+```python
+from zcap import fit_page
+
+THINGS = [{"id": number, "title": "x" * 200} for number in range(100)]
+
+
+@hello.read(paginated=True)
+def things_list(limit: int = 50, cursor: int = 0):
+    """List things."""
+    rows = THINGS[cursor : cursor + limit]
+
+    def cursor_after(count: int) -> str | None:
+        end = cursor + count
+        return str(end) if end < len(THINGS) else None
+
+    return fit_page(rows, cursor_after)
+```
+
+The result holds `items` (or the `key` you pass), `total` (the rows on this
+page), `truncated`, `next_cursor` and `hint`. `extra=` adds fields. With a
+`returns=` model, declare these fields and pass rows as the model writes them.
+
+The cursor must be able to point between any two rows. If your service only gives
+a token for its next page, put your position inside the page into your cursor
+too. Shorten long fields yourself: one row is always kept, and a row too large to
+fit moves the result to the file.
+
 ## 8. Google onboarding preset
 
 Keep Google setup namespaced and register the shared preset with capability-local
@@ -348,6 +455,23 @@ optional forms of those types. It prompts secret types and secret-shaped field
 names through hidden input, validates the complete model, and writes it with
 `config.write_config`. For a schema needing domain guidance,
 register one flow with `capability.register_setup_flow(flow)`.
+
+What the default flow does:
+
+- The configuration name defaults to `default`.
+- An existing configuration is changed only after `y`. The answer defaults to no,
+  and setup then exits 2.
+- When changing one, Enter keeps the current value of each field. Secrets are not
+  shown. So to replace a rejected token: run setup, accept the name, answer `y`,
+  type the new token and press Enter at the other prompts.
+- Enter cannot remove a value. Edit the file for that. If the current file cannot
+  be loaded, setup says why and starts from the schema defaults.
+- On first setup, Enter takes the schema default. For a required field without
+  one, the answer is empty text: add `Field(min_length=1)` to refuse it.
+- The configuration is saved before `doctor` runs, and a failed check does not
+  change the exit code. Read the printed checks.
+
+A flow you register replaces all of this and decides for itself.
 
 The Google onboarding preset registers its guided flow automatically unless the
 capability already registered one. It drives `accounts authorize-url`, accepts the

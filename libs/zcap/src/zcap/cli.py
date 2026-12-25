@@ -47,8 +47,10 @@ class CapabilityCli:
         epilog: str | None = None,
         hidden_input: Callable[[str], str] | None = None,
         outcome_exit_codes: Mapping[str, int] | None = None,
+        errors_to_stdout: bool = False,
     ) -> None:
         self.capability = capability
+        self.errors_to_stdout = errors_to_stdout
         self.description = description or f"{capability} capability CLI"
         self.epilog = epilog
         self._invoke_operation = invoke
@@ -217,6 +219,15 @@ class CapabilityCli:
 
     def invoke(
         self, argv: Sequence[str], *, hidden_input: Callable[[str], str] | None = None
+    ) -> ProcessResult:
+        """Run one command line and return what the process would write."""
+        result = self._process(argv, hidden_input=hidden_input)
+        if self.errors_to_stdout and result.stderr:
+            return ProcessResult(result.exit_code, stdout=result.stderr)
+        return result
+
+    def _process(
+        self, argv: Sequence[str], *, hidden_input: Callable[[str], str] | None
     ) -> ProcessResult:
         arguments = list(argv)
         try:
