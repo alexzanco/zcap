@@ -34,7 +34,16 @@ STANDARD_EXIT_CODES = {
     "vendor_error": EXIT_VENDOR_ERROR,
     "internal_error": EXIT_INTERNAL_ERROR,
 }
-RESERVED_EXIT_CODES = frozenset(STANDARD_EXIT_CODES.values())
+# Kept for later releases: nothing returns these codes or names yet.
+_FUTURE_EXIT_CODES = {
+    "approval_pending": 5,
+    "approval_denied": 6,
+    "policy_denied": 6,
+    "approval_unavailable": 8,
+}
+RESERVED_EXIT_CODES = frozenset(
+    {*STANDARD_EXIT_CODES.values(), *_FUTURE_EXIT_CODES.values()}
+)
 
 INLINE_LIMIT_BYTES = 4096
 _AUTOMATIC_SPILL = re.compile(r"^[A-Za-z0-9._-]+-[0-9a-f]{12}\.json$")
@@ -47,7 +56,7 @@ _EXIT_CODES = {
     "unknown_operation": EXIT_INVALID_INPUT,
     "idempotency_conflict": EXIT_INVALID_INPUT,
 }
-RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES})
+RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES, *_FUTURE_EXIT_CODES})
 RETRYABLE_CODES = frozenset({"vendor_unavailable"})
 
 

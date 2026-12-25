@@ -399,7 +399,8 @@ def test_agent_context_matches_committed_snapshot():
 ```
 
 When an operation, flag, example, return shape, or trait changes, the unified diff
-is the breaking-change detector. To write the snapshot again, run this from the
+is the breaking-change detector. Built-in commands and framework text are not
+compared, so a new `zcap-python` release does not fail it. To write the snapshot again, run this from the
 repository root, with your capability's name:
 
 ```bash

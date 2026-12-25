@@ -143,7 +143,9 @@ reports a failed `configuration` check and does not run the checks that need it.
 
 ### `zcap.testing`
 
-- `assert_agent_context_snapshot`: fails when the public surface changed.
+- `assert_agent_context_snapshot`: fails when the tool's own commands, flags,
+  results or declared exit codes changed. Built-in commands and framework text
+  are not compared.
 - `regenerate_agent_context_snapshot`: writes the snapshot again.
 
 ### `zcap.vendors.google_onboarding`

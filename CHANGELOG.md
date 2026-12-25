@@ -20,6 +20,13 @@ tools and the library no longer have to be updated together.
 - zcap-python: An unexpected error names the exception type in `suggestion`, and
   `ZCAP_DEBUG=1` writes its traceback to stderr.
 
+### Changed
+- zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
+  `approval_pending`, `approval_denied`, `policy_denied` and `approval_unavailable`,
+  and the first command words `approval`, `mcp`, `policy` and `setup` are reserved.
+- zcap-python: `assert_agent_context_snapshot` compares only what the tool declares.
+  Committed snapshots stay valid.
+
 ### Fixed
 - zcap-python: `write_config` stores the real value of a `SecretStr` or `SecretBytes`,
   also inside models, lists and dicts, not `**********`. A file that already holds
