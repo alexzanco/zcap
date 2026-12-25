@@ -52,6 +52,15 @@ the personal workspace, add no aliases. Keep one folder per area in ClickUp; age
 read `hierarchy get`, propose `lists create --folder ID`, and use `tasks search`
 for reviews.
 
+## Time zone
+
+ClickUp stores a date without a time at 4 am of the time zone of the user who set
+it ([date formatting](https://developer.clickup.com/docs/general-time)).
+`clickupctl` reads and writes dates in the time zone of the token's ClickUp user
+([authorized user](https://developer.clickup.com/reference/getauthorizeduser)). Set
+`timezone: Europe/Berlin` (an IANA name) in the configuration to override it, or if
+ClickUp does not report one. The same zone bounds `tasks search` date filters.
+
 ## Export limits
 
 `leads export` reads each task's comments page by page. If it cannot reach the

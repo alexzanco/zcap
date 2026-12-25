@@ -38,6 +38,12 @@ wactl chats list --account operator --unread-only --json
 wactl messages fetch --account operator --chat "Anna" --limit 20 --json
 ```
 
+`wactl` sends no messages, but it is not invisible: `messages fetch`, and `numbers
+check` for a number that is on WhatsApp, open the chat. WhatsApp marks an opened
+chat read and, with read receipts on, tells the sender. `chats list` opens
+nothing. It scrolls the list until `--limit` chats match or the list ends, and
+sets `truncated` when it did not return everything.
+
 `--chat` takes a phone number or the whole chat title. Titles match exactly,
 including letter case; only surrounding or repeated whitespace and Unicode
 composition are ignored. Without exactly one match no chat is opened.

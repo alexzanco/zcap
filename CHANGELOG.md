@@ -11,6 +11,37 @@ distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
+### Fixed
+- zcap-clickupctl (breaking): previews carry the values to be written, with old
+  and new values in `changes` for updates; long values are cut and marked.
+  `name_length`, `title_length` and `description_length` are gone (REV2-R5-010).
+- zcap-clickupctl (breaking): tags on updates go through ClickUp's tag endpoints.
+  `--tag` adds, the new `--remove-tag` removes, and the result has `tag_changes`
+  with an outcome per tag and `status: partial` when not all succeeded. It used to
+  report `ok` while the tags stayed as they were (REV2-R5-017).
+- zcap-clickupctl (breaking): due dates and `tasks search` date filters use the
+  ClickUp user's time zone, or `timezone` from the configuration, instead of UTC;
+  a date is written at 4 am of that zone (REV2-R5-018).
+- zcap-clickupctl (breaking): a write that timed out, lost its connection or got a
+  5xx answer is `uncertain_outcome` and not retryable (REV2-R5-019).
+- zcap-mailctl: `unsubscribe_timeout_seconds` bounds a whole one-click request;
+  a server dripping its response could hold it for hours (REV2-R5-023).
+- zcap-mailctl: label names match regardless of case, so one variant no longer
+  fails the whole label stage (REV2-R5-024).
+- zcap-mailctl (breaking): `max_messages_per_run` (default 500) now bounds
+  `mail fetch`; a larger `--limit` is lowered and reported in `limit_note`
+  (REV2-R5-025).
+- zcap-wactl: `chats list` scrolls until the limit or the end, and `truncated`
+  says when not every chat was returned (REV2-R5-021).
+- zcap-wactl: results of `messages fetch` and `numbers check` carry `chat_opened`
+  and `notice`, and the docs say that opening a chat marks it read (REV2-R5-022).
+
+### Documentation
+- zcap-mailctl: setup explains Google's OAuth publishing status and the 7-day
+  refresh tokens of Testing mode (REV-L8-012).
+- The deployment guide is written for any agent runner, with Hermes as one
+  example (REV-L6-020).
+
 ## zcap-python 0.7.2 / zcap-mailctl 0.6.0 / zcap-calctl 0.5.0 / zcap-taskctl 0.5.0 / zcap-clickupctl 0.3.0 / zcap-wactl 0.3.0 — 2026-12-25
 
 ### Security

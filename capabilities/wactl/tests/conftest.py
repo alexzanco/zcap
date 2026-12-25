@@ -27,7 +27,8 @@ class FakeWaBrowser:
                 "account 'logged-out' is not logged in — run: wactl setup"
             )
         rows = [{"title": "Anna", "unread": 3}, {"title": "Team", "unread": 0}]
-        return [row for row in rows if not unread_only or row["unread"]][:limit]
+        rows = [row for row in rows if not unread_only or row["unread"]]
+        return rows[:limit], len(rows) > limit
 
     def fetch_messages(self, account: str, chat: str, limit: int):
         self._account(account)

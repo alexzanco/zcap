@@ -57,6 +57,9 @@ mailctl mail fetch --account work --limit 500 --json
 mailctl mail fetch --account work --query "in:inbox" --limit 500 --json
 ```
 
+One fetch returns at most the account's `max_messages_per_run`; `limit_note` says
+when `--limit` was lowered to it.
+
 The default fetch covers unread inbox mail. “Clean up my inbox” usually means
 all inbox mail, including read messages, so use `in:inbox` when that is the
 intent. State the query and what it excludes.
@@ -135,6 +138,9 @@ action cap, dry-run behavior, or the confirmation requirement.
 The CLI binds the ID to the exact validated arguments, canonical preview, and
 prepared mailbox state. It does not independently attest that a human made the
 decision; preserving that judgment is the skill's responsibility.
+
+An unsubscribe that ends with `uncertain_outcome`, or an error saying it did not
+finish in time, may have reached the sender. Say so; do not claim either way.
 
 Report category counts, `needs_your_attention`, every error, and any
 `unsubscribe_deferred` IDs. Mailbox mutations precede unsubscribe attempts, so

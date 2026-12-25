@@ -180,7 +180,11 @@ def fetch_metadata(service, ids: list[str]) -> tuple[dict[str, dict], list[str]]
 
 
 def ensure_labels(service, names: set[str]) -> dict[str, str]:
-    """Return Gmail label IDs, creating any requested user labels once."""
+    """Return Gmail label IDs, creating any requested user labels once.
+
+    Gmail does not allow two labels that differ only in case, so a requested
+    name matches an existing label in any case and is also a key of the result.
+    """
     existing = {
         item["name"]: item["id"]
         for item in service.users()
@@ -189,7 +193,10 @@ def ensure_labels(service, names: set[str]) -> dict[str, str]:
         .execute()
         .get("labels", [])
     }
+    by_folded_name = {name.casefold(): label for name, label in existing.items()}
     for name in sorted(names):
+        if name not in existing and name.casefold() in by_folded_name:
+            existing[name] = by_folded_name[name.casefold()]
         if name not in existing:
             created = (
                 service.users()
@@ -205,6 +212,7 @@ def ensure_labels(service, names: set[str]) -> dict[str, str]:
                 .execute()
             )
             existing[name] = created["id"]
+            by_folded_name[name.casefold()] = created["id"]
     return existing
 
 
@@ -215,9 +223,7 @@ class IdPage:
     truncated: bool
 
 
-def list_ids(
-    service, query: str, limit: int, *, cursor: str | None = None
-) -> IdPage:
+def list_ids(service, query: str, limit: int, *, cursor: str | None = None) -> IdPage:
     """Return one bounded ID page and its honest continuation state."""
     ids: list[str] = []
     token = cursor

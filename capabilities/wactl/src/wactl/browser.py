@@ -102,6 +102,25 @@ SCROLL_HYDRATION_SECONDS = 1.5
 OPEN_HYDRATION_SECONDS = 2.0
 LOGIN_SYNC_SECONDS = 4.0
 _MAX_CANDIDATES = 5
+_MAX_LIST_SCROLLS = 200
+_LIST_SCROLL_SECONDS = 60.0
+
+# Scroll the chat list one step. True: it moved; false: it is at the end; null:
+# there is no list to scroll, so nothing is known about further rows.
+_SCROLL_CHAT_LIST_JS = """pane_sel => {
+  const pane = document.querySelector(pane_sel);
+  if (!pane) return null;
+  const scrolls = element => element.scrollHeight > element.clientHeight + 1
+    && ['auto', 'scroll'].includes(getComputedStyle(element).overflowY);
+  let box = [pane, ...pane.querySelectorAll('div')].find(scrolls);
+  for (let up = pane.parentElement; !box && up; up = up.parentElement) {
+    if (scrolls(up)) box = up;
+  }
+  if (!box) return false;
+  const before = box.scrollTop;
+  box.scrollTop = before + Math.max(box.clientHeight * 0.8, 1);
+  return box.scrollTop > before;
+}"""
 
 _KNOWN_STATE_ERROR = (
     "WhatsApp Web did not reach a known state (selector drift or network); "
@@ -290,30 +309,61 @@ class WaBrowser:
 
     def list_chats(
         self, account: str, limit: int, unread_only: bool
-    ) -> list[dict[str, object]]:
-        """Extract visible recent chat rows from WhatsApp Web."""
+    ) -> tuple[list[dict[str, object]], bool]:
+        """Scroll the recent chats until ``limit`` rows match or the list ends.
+
+        The second value is true when rows may exist that were not returned.
+        """
         with self._session(account) as page:
             self._require_chats(page, account)
             page.wait_for_timeout(int(LIST_HYDRATION_SECONDS * 1000))
-            rows = page.locator(SEL["chat_row"])
-            chats = []
-            for index in range(min(rows.count(), limit)):
-                row = rows.nth(index)
-                try:
-                    title = row.locator(SEL["row_title"]).first.get_attribute("title")
-                except Exception:
-                    title = None
+            seen: set[tuple[str, str]] = set()
+            chats: list[dict[str, object]] = []
+            deadline = time.monotonic() + _LIST_SCROLL_SECONDS
+            for _ in range(_MAX_LIST_SCROLLS):
+                for key, chat in self._visible_chats(page):
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    if not unread_only or chat["unread"]:
+                        chats.append(chat)
+                if len(chats) > limit:
+                    break
+                moved = page.evaluate(_SCROLL_CHAT_LIST_JS, SEL["chat_list_pane"])
+                if moved is False:
+                    return chats, False
+                if not moved or len(chats) == limit or time.monotonic() > deadline:
+                    break
+                page.wait_for_timeout(int(SCROLL_HYDRATION_SECONDS * 1000))
+            return chats[:limit], True
+
+    def _visible_chats(
+        self, page: object
+    ) -> list[tuple[tuple[str, str], dict[str, object]]]:
+        """Rendered chat rows, top to bottom; the DOM order is not the screen's."""
+        rows = page.locator(SEL["chat_row"])
+        found = []
+        for index in range(rows.count()):
+            row = rows.nth(index)
+            try:
+                title = row.locator(SEL["row_title"]).first.get_attribute("title")
                 if not title:
                     continue
                 badge = row.locator(SEL["unread_badge"])
-                if badge.count() == 0:
-                    unread = 0
-                else:
-                    unread = parse_unread_count(badge.first.get_attribute("aria-label"))
-                if unread_only and unread == 0:
-                    continue
-                chats.append({"title": title, "unread": unread})
-            return chats
+                unread = (
+                    parse_unread_count(badge.first.get_attribute("aria-label"))
+                    if badge.count()
+                    else 0
+                )
+                box = row.bounding_box()
+                # The row text separates two chats that share a title.
+                key = (title, row.inner_text())
+            except Exception:
+                continue
+            position = box["y"] if box else 0
+            found.append((position, key, {"title": title, "unread": unread}))
+        found.sort(key=lambda item: item[0])
+        return [(key, chat) for _, key, chat in found]
 
     def _open_chat(self, page: object, query: str) -> bool:
         if is_phone_query(query):

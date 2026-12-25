@@ -215,7 +215,7 @@ def test_list_create_confirmation_then_dispatch(tmp_path, monkeypatch) -> None:
 
 def test_tasks_search_maps_filters_to_workspace_query() -> None:
     api = Api()
-    page = workspace(api).search_tasks(
+    page = workspace(api, timezone="UTC").search_tasks(
         TasksSearchArgs(
             lists=["501", "inbox"], done_after="2026-12-09", due_before="2026-12-11"
         )

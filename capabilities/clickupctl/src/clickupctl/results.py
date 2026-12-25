@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -49,11 +49,21 @@ class LeadResult(StrictModel):
     lead: Lead
 
 
+class TagChange(StrictModel):
+    tag: str
+    action: Literal["add", "remove"]
+    outcome: Literal["done", "failed", "uncertain", "not_attempted"]
+    error: str | None = None
+
+
 class LeadMutationResult(StrictModel):
     id: NonEmptyString
     url: str | None = None
     status: str | None = None
     existing: bool = False
+    tags: list[str] | None = None
+    tag_changes: list[TagChange] | None = None
+    hint: str | None = None
 
 
 class Task(StrictModel):
@@ -103,6 +113,9 @@ class TaskMutationResult(StrictModel):
     url: str | None = None
     status: str | None = None
     existing: bool = False
+    tags: list[str] | None = None
+    tag_changes: list[TagChange] | None = None
+    hint: str | None = None
 
 
 class Comment(StrictModel):

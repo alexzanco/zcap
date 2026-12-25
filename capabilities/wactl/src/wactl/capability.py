@@ -29,6 +29,8 @@ from zcap.errors import ConfigError, VendorUnavailable
 from zcap.runtime import OnboardingMode, OperationRequest
 from zcap.setup import SetupAbort, SetupContext
 
+_MARKS_READ = "Opening a chat marks it read; the sender may get read receipts."
+
 
 class Args(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -60,7 +62,10 @@ class NumbersCheckArgs(AccountArgs):
 wactl = Capability(
     "wactl",
     config=WactlConfig,
-    description="Audited, read-only WhatsApp access through WhatsApp Web.",
+    description=(
+        "Audited WhatsApp Web access that sends no messages; opening a chat "
+        "marks it read."
+    ),
     doctor_checks=(
         lambda: doctor.check_importable("playwright"),
         lambda: doctor.check_importable("segno"),
@@ -146,13 +151,18 @@ def session_status(args: AccountArgs, browser: WaBrowser):
 @wactl.read(audit=_chats_audit, returns=ChatList)
 def chats_list(args: ChatsListArgs, browser: WaBrowser):
     """List recent chats, optionally only those with unread messages."""
-    raw = browser.list_chats(args.account, args.limit, args.unread_only)
-    chats = [Chat.from_raw(item) for item in raw]
+    rows, truncated = browser.list_chats(args.account, args.limit, args.unread_only)
+    chats = [Chat.from_raw(item) for item in rows]
     return ChatList(
         account=args.account,
         total=len(chats),
         chats=chats,
-        truncated=len(chats) >= args.limit,
+        truncated=truncated,
+        hint=(
+            "not every chat was returned; raise --limit (at most 50) to see more"
+            if truncated
+            else None
+        ),
     )
 
 
@@ -162,7 +172,7 @@ def chats_list(args: ChatsListArgs, browser: WaBrowser):
     returns=MessagePage,
 )
 def messages_fetch(args: MessagesFetchArgs, browser: WaBrowser):
-    """Fetch bounded message history by exact chat name or phone number."""
+    """Fetch messages by exact chat name or number; this marks the chat read."""
     raw = browser.fetch_messages(args.account, args.chat, args.limit)
     messages = [Message.from_raw(item) for item in raw]
     return MessagePage(
@@ -171,6 +181,8 @@ def messages_fetch(args: MessagesFetchArgs, browser: WaBrowser):
         total=len(messages),
         messages=messages,
         truncated=len(messages) >= args.limit,
+        chat_opened=True,
+        notice=_MARKS_READ,
     )
 
 
@@ -180,11 +192,14 @@ def messages_fetch(args: MessagesFetchArgs, browser: WaBrowser):
     returns=NumberCheck,
 )
 def numbers_check(args: NumbersCheckArgs, browser: WaBrowser):
-    """Best-effort check whether a phone number opens in WhatsApp Web."""
+    """Best-effort phone check; a number on WhatsApp has its chat marked read."""
+    found = browser.check_number(args.account, args.number)
     return NumberCheck(
         account=args.account,
         number=args.number,
-        on_whatsapp=browser.check_number(args.account, args.number),
+        on_whatsapp=found,
+        chat_opened=found,
+        notice=_MARKS_READ if found else None,
     )
 
 
@@ -222,7 +237,7 @@ def _qr_path(config_name: str, account: str) -> Path:
 _WARNING = (
     "EXPERIMENTAL: wactl automates WhatsApp Web. WhatsApp's terms restrict "
     "automated access and your account can be banned. Use only your own account. "
-    "wactl is read-only."
+    "wactl is read-only: it sends no messages, but opening a chat marks it read."
 )
 
 

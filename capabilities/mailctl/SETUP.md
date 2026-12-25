@@ -27,6 +27,20 @@ Google Desktop OAuth client file, opens the two-step authorization flow, accepts
 the broken localhost redirect through a hidden prompt, verifies the mailbox, and
 runs `mailctl doctor`. Add further accounts when prompted.
 
+### Google's publishing status
+
+`gmail.modify` is a restricted scope. Use your own OAuth client, never one shared
+with or published for other people, and never commit its JSON file.
+
+While the consent screen is external with publishing status **Testing**, only the
+test users you add can sign in and Google ends each refresh token after 7 days, so
+`mailctl` stops working weekly until you authorize again
+([refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)).
+Setting the status to **In production** removes that limit. For an app used only
+by you, or a few people you know, Google does not require verification; you
+continue past the "unverified app" screen when you sign in
+([restricted scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification)).
+
 ### Scripted alternative
 
 Create a Google Desktop OAuth client JSON file outside this repository and make
@@ -70,6 +84,15 @@ One-click requests go only to publicly routable hosts and connect directly,
 ignoring `HTTPS_PROXY`: a proxy would resolve the name outside that check.
 A batch preview that cannot fit every destination skips the unlisted ones; they
 are reported in `unsubscribe_deferred`.
+
+Each one-click request must finish within `unsubscribe_timeout_seconds` as a
+whole. A request that does not is reported as uncertain: the sender may have
+received it.
+
+## Fetch size
+
+`max_messages_per_run` (default 500, at most 5000) bounds one `mail fetch`. A
+larger `--limit` is lowered to it and the result says so in `limit_note`.
 
 ## Blocking senders
 

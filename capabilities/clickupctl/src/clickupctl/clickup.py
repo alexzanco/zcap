@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import time
@@ -9,8 +10,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from os.path import commonprefix
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
@@ -49,6 +52,7 @@ from clickupctl.results import (
     ListResult,
     PipelineExport,
     SpaceNode,
+    TagChange,
     Task,
     TaskMutationResult,
     TaskPage,
@@ -56,7 +60,7 @@ from clickupctl.results import (
     Workspace,
     WorkspacePage,
 )
-from zcap.errors import ConfigError, VendorError, VendorUnavailable
+from zcap.errors import ConfigError, VendorError, VendorUnavailable, ZcapError
 from zcap.operation import OperationOutcome, PreparedOperation
 
 API = "https://api.clickup.com/api/v2"
@@ -70,6 +74,39 @@ _MAX_COMMENT_PAGES = 200
 _PAGE_CURSOR = re.compile(r"([0-9]{1,9})(?::([0-9]{1,9}))?")
 # "date_ms:comment_id" of the last comment already returned.
 _COMMENT_CURSOR = re.compile(r"([0-9]{1,20}):([A-Za-z0-9][A-Za-z0-9_-]{0,63})")
+
+
+PREVIEW_VALUE_LIMIT = 300
+# ClickUp keeps a date without a time at 4 am of the user's time zone.
+_DATE_ONLY_HOUR = 4
+
+
+def _bounded(text: str, start: int = 0) -> str:
+    """At most PREVIEW_VALUE_LIMIT characters of `text`, with every cut marked."""
+    kept = text[start : start + PREVIEW_VALUE_LIMIT]
+    rest = len(text) - start - len(kept)
+    return (
+        (f"[cut: {start} characters]" if start else "")
+        + kept
+        + (f"[cut: {rest} more characters]" if rest > 0 else "")
+    )
+
+
+def _bounded_change(old: str | None, new: str) -> dict[str, str | None]:
+    """Bound an old and a new value so that their first difference stays visible."""
+    if old is None:
+        return {"old": None, "new": _bounded(new)}
+    common = len(commonprefix([old, new]))
+    start = common - 50 if common > PREVIEW_VALUE_LIMIT - 100 else 0
+    return {"old": _bounded(old, start), "new": _bounded(new, start)}
+
+
+def _uncertain_write() -> VendorError:
+    return VendorError(
+        "ClickUp did not confirm the write; it may or may not have happened",
+        code="uncertain_outcome",
+        suggestion="read the item in ClickUp before repeating the command",
+    )
 
 
 def _page_position(cursor: str | None) -> tuple[int, int]:
@@ -107,6 +144,7 @@ class ClickUpWorkspace:
         self.sleep = sleep
         self.create_state = create_state or CreateAttemptStore()
         self._space_ids: set[str] | None = None
+        self._user_zone: ZoneInfo | None = None
 
     @staticmethod
     def _urlopen(request: urllib.request.Request, timeout: float) -> bytes:
@@ -165,11 +203,21 @@ class ClickUpWorkspace:
                 if error.code >= 500 and method == "GET" and attempt + 1 < attempts:
                     self.sleep(attempt + 1)
                     continue
+                if method != "GET" and (error.code >= 500 or error.code == 408):
+                    raise _uncertain_write() from error
                 raise VendorError(
                     f"ClickUp request failed (HTTP {error.code})"
                 ) from error
-            except (urllib.error.URLError, OSError, json.JSONDecodeError) as error:
-                if method == "GET" and attempt + 1 < attempts:
+            except (
+                urllib.error.URLError,
+                http.client.HTTPException,
+                OSError,
+                json.JSONDecodeError,
+                UnicodeDecodeError,
+            ) as error:
+                if method != "GET":
+                    raise _uncertain_write() from error
+                if attempt + 1 < attempts:
                     self.sleep(attempt + 1)
                     continue
                 raise VendorUnavailable("ClickUp is unavailable") from error
@@ -188,15 +236,42 @@ class ClickUpWorkspace:
         except (TypeError, ValueError, OverflowError):
             return None
 
-    @staticmethod
-    def _project_due_date(value: object) -> str | None:
-        timestamp = ClickUpWorkspace._timestamp(value)
-        return timestamp[:10] if timestamp else None
+    def _zone(self) -> ZoneInfo:
+        """The time zone ClickUp dates are read and written in."""
+        if self._user_zone is None:
+            name = self.config.timezone
+            if name is None:
+                user = self._request("GET", "/user").get("user")
+                name = user.get("timezone") if isinstance(user, dict) else None
+            try:
+                if not isinstance(name, str) or not name:
+                    raise ZoneInfoNotFoundError
+                self._user_zone = ZoneInfo(name)
+            except (ZoneInfoNotFoundError, ValueError, OSError) as error:
+                raise ConfigError(
+                    "the ClickUp user's time zone is unknown here, so dates cannot "
+                    "be converted; set timezone: (for example Europe/Berlin) in the "
+                    "clickupctl configuration"
+                ) from error
+        return self._user_zone
 
-    @staticmethod
-    def _render_due_date(value: str) -> int:
-        parsed = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
-        return int(parsed.timestamp() * 1000)
+    def _project_due_date(self, value: object) -> str | None:
+        if value is None:
+            return None
+        try:
+            seconds = int(str(value)) / 1000
+            return datetime.fromtimestamp(seconds, self._zone()).date().isoformat()
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    def _local_ms(self, value: str, hour: int = 0) -> int:
+        """Unix milliseconds of `hour` o'clock on a day in the user's time zone."""
+        try:
+            day = date.fromisoformat(value)
+        except ValueError as error:
+            raise ConfigError(f"not a calendar date: {value}") from error
+        moment = datetime(day.year, day.month, day.day, hour, tzinfo=self._zone())
+        return int(moment.timestamp() * 1000)
 
     @staticmethod
     def _render_priority(value: str) -> int:
@@ -213,8 +288,8 @@ class ClickUpWorkspace:
             value = value.get("id")
         return _REVERSE_PRIORITIES.get(str(value))
 
-    @classmethod
-    def _lead(cls, raw: Any) -> Lead:
+    def _lead(self, raw: Any, *, with_due: bool = True) -> Lead:
+        """Project a task. After a write, skip the date: it may need a request."""
         try:
             if not isinstance(raw, dict):
                 raise TypeError
@@ -229,22 +304,26 @@ class ClickUpWorkspace:
                 id=str(raw.get("id")),
                 name=str(raw.get("name", "")),
                 status=status,
-                priority=cls._project_priority(raw.get("priority")),
-                due_date=cls._project_due_date(raw.get("due_date")),
+                priority=self._project_priority(raw.get("priority")),
+                due_date=(
+                    self._project_due_date(raw.get("due_date")) if with_due else None
+                ),
                 tags=[
                     str(tag.get("name"))
                     for tag in tags
                     if isinstance(tag, dict) and tag.get("name") is not None
                 ],
-                date_created=cls._timestamp(raw.get("date_created")),
-                date_updated=cls._timestamp(raw.get("date_updated")),
+                date_created=self._timestamp(raw.get("date_created")),
+                date_updated=self._timestamp(raw.get("date_updated")),
                 url=raw.get("url"),
                 description=description,
             )
         except (TypeError, ValidationError) as error:
             raise VendorError("ClickUp returned an invalid lead response") from error
 
-    def _task(self, raw: Any, list_alias: str | None = None) -> Task:
+    def _task(
+        self, raw: Any, list_alias: str | None = None, *, with_due: bool = True
+    ) -> Task:
         try:
             if not isinstance(raw, dict):
                 raise TypeError
@@ -271,7 +350,9 @@ class ClickUpWorkspace:
                 title=str(raw.get("name", "")),
                 status=status,
                 priority=self._project_priority(raw.get("priority")),
-                due_date=self._project_due_date(raw.get("due_date")),
+                due_date=(
+                    self._project_due_date(raw.get("due_date")) if with_due else None
+                ),
                 tags=[
                     str(tag.get("name"))
                     for tag in tags
@@ -528,45 +609,170 @@ class ClickUpWorkspace:
             incomplete_comment_task_ids=incomplete,
         ).model_dump(mode="json")
 
-    @staticmethod
     def _body(
+        self,
         args: CreateLeadArgs | UpdateLeadArgs | CreateTaskArgs | UpdateTaskArgs,
     ) -> dict[str, Any]:
-        fields = {
-            field
-            for field in {
-                "name",
-                "title",
-                "description",
-                "status",
-                "priority",
-                "due_date",
-                "tag",
-            }
-            & args.model_fields_set
-            if getattr(args, field) is not None
-        }
+        """The Create Task or Update Task body; Update Task takes no tags."""
         body: dict[str, Any] = {}
-        for field in fields:
-            value = getattr(args, field)
+        for field in ("name", "title", "description", "status", "priority", "due_date"):
+            value = getattr(args, field, None)
+            if value is None or field not in args.model_fields_set:
+                continue
             if field == "priority":
-                body[field] = ClickUpWorkspace._render_priority(value)
+                body[field] = self._render_priority(value)
             elif field == "due_date":
-                body["due_date"] = ClickUpWorkspace._render_due_date(value)
+                body["due_date"] = self._local_ms(value, _DATE_ONLY_HOUR)
                 body["due_date_time"] = False
-            elif field == "tag":
-                body["tags"] = value
             elif field == "title":
                 body["name"] = value
             else:
                 body[field] = value
+        if isinstance(args, CreateLeadArgs | CreateTaskArgs) and args.tag:
+            body["tags"] = args.tag
         return body
+
+    @staticmethod
+    def _create_digest(body: dict[str, Any], due_date: str | None) -> str:
+        """Identify a create by its arguments, not by the time zone in use.
+
+        The date enters as UTC midnight, the form earlier releases recorded.
+        """
+        if due_date is not None:
+            midnight = datetime.fromisoformat(due_date).replace(tzinfo=UTC)
+            body = {**body, "due_date": int(midnight.timestamp() * 1000)}
+        return digest_arguments(body)
+
+    @staticmethod
+    def _create_values(
+        args: CreateLeadArgs | CreateTaskArgs, name_field: str
+    ) -> dict[str, Any]:
+        values: dict[str, Any] = {}
+        for field in (name_field, "description", "status", "priority", "due_date"):
+            value = getattr(args, field)
+            if value is not None:
+                values[field] = _bounded(value)
+        if args.tag:
+            values["tags"] = [_bounded(tag) for tag in args.tag]
+        return values
+
+    def _changes(
+        self,
+        args: UpdateLeadArgs | UpdateTaskArgs,
+        name_field: str,
+        current: Lead | Task,
+        raw: dict[str, Any],
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Old and new value of every field the update writes."""
+        old = {
+            name_field: str(raw.get("name", "")),
+            "description": raw.get("description") or None,
+            "status": current.status,
+            "priority": current.priority,
+            "due_date": current.due_date,
+        }
+        new = {
+            name_field: getattr(args, name_field),
+            "description": args.description,
+            "status": body.get("status"),
+            "priority": args.priority,
+            "due_date": args.due_date,
+        }
+        changes: dict[str, Any] = {
+            field: _bounded_change(old[field], value)
+            for field, value in new.items()
+            if value is not None
+        }
+        add, remove = args.tag or [], args.remove_tag or []
+        if add or remove:
+            dropped = {tag.casefold() for tag in remove}
+            after = [tag for tag in current.tags if tag.casefold() not in dropped]
+            present = {tag.casefold() for tag in after}
+            after += [tag for tag in add if tag.casefold() not in present]
+            changes["tags"] = {
+                key: [_bounded(tag) for tag in tags]
+                for key, tags in (
+                    ("old", current.tags),
+                    ("new", after),
+                    ("add", add),
+                    ("remove", remove),
+                )
+            }
+        return changes
+
+    def _apply_update(
+        self,
+        task_id: str,
+        body: dict[str, Any],
+        args: UpdateLeadArgs | UpdateTaskArgs,
+    ) -> tuple[Task, str, dict[str, Any]]:
+        """Send the field update, then one request per tag.
+
+        Returns the task, the outcome status and the tag part of the result.
+        Nothing is retried. Once something has changed, a later failure is
+        reported per tag instead of being raised.
+        """
+        raw = None
+        if body:
+            raw = self._request("PUT", f"/task/{task_id}", body=body)
+        requested = [("add", "POST", tag) for tag in args.tag or []]
+        requested += [("remove", "DELETE", tag) for tag in args.remove_tag or []]
+        changes: list[TagChange] = []
+        errors: list[ZcapError] = []
+        stopped = False
+        for action, method, tag in requested:
+            outcome, message = "not_attempted", None
+            if not stopped:
+                path = f"/task/{task_id}/tag/{urllib.parse.quote(tag, safe='')}"
+                try:
+                    self._request(method, path)
+                    outcome = "done"
+                except ZcapError as error:
+                    errors.append(error)
+                    message = str(error)
+                    uncertain = error.code == "uncertain_outcome"
+                    outcome = "uncertain" if uncertain else "failed"
+                    # A refused tag says nothing about the next one; an
+                    # unreachable ClickUp does.
+                    stopped = uncertain or isinstance(error, VendorUnavailable)
+            changes.append(
+                TagChange(tag=tag, action=action, outcome=outcome, error=message)
+            )
+        done = sum(change.outcome == "done" for change in changes)
+        if errors and raw is None and not done:
+            uncertain_error = next(
+                (error for error in errors if error.code == "uncertain_outcome"), None
+            )
+            raise uncertain_error or errors[0]
+        status = "ok" if done == len(changes) else "partial"
+        extra: dict[str, Any] = {}
+        hint = None
+        tags = None
+        if requested:
+            try:
+                fresh = self._request("GET", f"/task/{task_id}")
+                tags = self._task(fresh, with_due=False).tags
+                raw = fresh
+            except ZcapError:
+                hint = (
+                    "the changes were sent, but the task could not be read back; "
+                    "check it with tasks get"
+                )
+            extra = {
+                "tags": tags,
+                "tag_changes": [change.model_dump(mode="json") for change in changes],
+                "hint": hint,
+            }
+        if raw is None:
+            return Task(id=task_id, title=""), status, extra
+        return self._task(raw, with_due=False), status, extra
 
     def prepare_lead_create(self, args: CreateLeadArgs) -> PreparedOperation:
         alias, list_id = self._resolve_list(args.list, "leads")
         body = self._body(args)
         identity = CreateIdentity(self.config_name, "lead", list_id, args.request_id)
-        digest = digest_arguments(body)
+        digest = self._create_digest(body, args.due_date)
         attempt = self.create_state.inspect(identity)
         if attempt.state != "absent" and attempt.argument_digest != digest:
             raise ConfigError(
@@ -584,7 +790,7 @@ class ClickUpWorkspace:
             current = self.create_state.inspect(identity)
             if current.state == "completed":
                 raw = self._request("GET", f"/task/{current.provider_task_id}")
-                lead = self._lead(raw)
+                lead = self._lead(raw, with_due=False)
                 return OperationOutcome(
                     LeadMutationResult(
                         id=lead.id, url=lead.url, status=lead.status, existing=True
@@ -595,7 +801,10 @@ class ClickUpWorkspace:
                 "create_claimed",
                 {"list": alias, "list_id": list_id, "request_id": args.request_id},
             )
-            lead = self._lead(self._request("POST", f"/list/{list_id}/task", body=body))
+            lead = self._lead(
+                self._request("POST", f"/list/{list_id}/task", body=body),
+                with_due=False,
+            )
             self.create_state.complete(identity, digest, lead.id)
             context.checkpoint(
                 "lead_created", {"lead_id": lead.id, "request_id": args.request_id}
@@ -609,10 +818,11 @@ class ClickUpWorkspace:
         return PreparedOperation(
             preview={
                 "operation": "create lead",
+                "config": self.config_name,
                 "list": alias,
                 "list_id": list_id,
                 "request_id": args.request_id,
-                "name_length": len(args.name),
+                "values": self._create_values(args, "name"),
                 "requested_fields": sorted(body),
             },
             fingerprint={
@@ -625,39 +835,45 @@ class ClickUpWorkspace:
             execute=execute,
         )
 
-    def _prepare_current(
-        self, lead_id: str, operation: str
-    ) -> tuple[Lead, dict[str, Any]]:
-        lead = self._lead(self._request("GET", f"/task/{lead_id}"))
-        return lead, {
-            "operation": operation,
-            "lead_id": lead.id,
-            "current": {"status": lead.status, "due_date": lead.due_date},
-        }
-
     def prepare_update(self, args: UpdateLeadArgs) -> PreparedOperation:
-        current, preview = self._prepare_current(args.lead_id, "update lead")
+        raw = self._request("GET", f"/task/{args.lead_id}")
+        current = self._lead(raw)
         body = self._body(args)
-        preview["requested_fields"] = sorted(body)
+        changes = self._changes(args, "name", current, raw, body)
+        fields = sorted([*body, *(["tags"] if "tags" in changes else [])])
 
         def execute(context) -> OperationOutcome:
             context.checkpoint(
                 "lead_update_dispatch",
-                {"lead_id": args.lead_id, "requested_fields": sorted(body)},
+                {"lead_id": args.lead_id, "requested_fields": fields},
             )
-            lead = self._lead(self._request("PUT", f"/task/{args.lead_id}", body=body))
+            task, status, extra = self._apply_update(args.lead_id, body, args)
             return OperationOutcome(
                 LeadMutationResult(
-                    id=lead.id, url=lead.url, status=lead.status
-                ).model_dump(mode="json")
+                    id=task.id, url=task.url or current.url, status=task.status, **extra
+                ).model_dump(mode="json"),
+                status=status,
             )
 
         return PreparedOperation(
-            preview=preview,
+            preview={
+                "operation": "update lead",
+                "config": self.config_name,
+                "lead_id": current.id,
+                "current": {
+                    "name": _bounded(current.name),
+                    "status": current.status,
+                    "due_date": current.due_date,
+                },
+                "changes": changes,
+                "requested_fields": fields,
+            },
             fingerprint={
                 "lead_id": current.id,
                 "date_updated": current.date_updated,
                 "requested": body,
+                "add_tags": args.tag,
+                "remove_tags": args.remove_tag,
             },
             execute=execute,
         )
@@ -698,7 +914,7 @@ class ClickUpWorkspace:
         alias, list_id = self._resolve_list(args.list, "tasks")
         body = self._body(args)
         identity = CreateIdentity(self.config_name, "task", list_id, args.request_id)
-        digest = digest_arguments(body)
+        digest = self._create_digest(body, args.due_date)
         attempt = self.create_state.inspect(identity)
         if attempt.state != "absent" and attempt.argument_digest != digest:
             raise ConfigError(
@@ -716,7 +932,9 @@ class ClickUpWorkspace:
             current = self.create_state.inspect(identity)
             if current.state == "completed":
                 task = self._task(
-                    self._request("GET", f"/task/{current.provider_task_id}"), alias
+                    self._request("GET", f"/task/{current.provider_task_id}"),
+                    alias,
+                    with_due=False,
                 )
                 return OperationOutcome(
                     TaskMutationResult(
@@ -729,7 +947,9 @@ class ClickUpWorkspace:
                 {"list": alias, "list_id": list_id, "request_id": args.request_id},
             )
             task = self._task(
-                self._request("POST", f"/list/{list_id}/task", body=body), alias
+                self._request("POST", f"/list/{list_id}/task", body=body),
+                alias,
+                with_due=False,
             )
             self.create_state.complete(identity, digest, task.id)
             context.checkpoint(
@@ -744,10 +964,11 @@ class ClickUpWorkspace:
         return PreparedOperation(
             preview={
                 "operation": "create task",
+                "config": self.config_name,
                 "list": alias,
                 "list_id": list_id,
                 "request_id": args.request_id,
-                "title_length": len(args.title),
+                "values": self._create_values(args, "title"),
                 "requested_fields": sorted(body),
             },
             fingerprint={
@@ -761,7 +982,8 @@ class ClickUpWorkspace:
         )
 
     def prepare_task_update(self, args: UpdateTaskArgs) -> PreparedOperation:
-        current = self._task(self._request("GET", f"/task/{args.task_id}"))
+        raw = self._request("GET", f"/task/{args.task_id}")
+        current = self._task(raw)
         body = self._body(args)
         if args.close:
             if current.list_id is None:
@@ -774,11 +996,19 @@ class ClickUpWorkspace:
                     "the task's list has no closed-type status; pass --status instead"
                 )
             body["status"] = target.closed_status
+        changes = self._changes(args, "title", current, raw, body)
+        fields = sorted([*body, *(["tags"] if "tags" in changes else [])])
         preview = {
             "operation": "update task",
+            "config": self.config_name,
             "task_id": current.id,
-            "current": {"status": current.status, "due_date": current.due_date},
-            "requested_fields": sorted(body),
+            "current": {
+                "title": _bounded(current.title),
+                "status": current.status,
+                "due_date": current.due_date,
+            },
+            "changes": changes,
+            "requested_fields": fields,
         }
         if args.close:
             preview["closing_status"] = body["status"]
@@ -786,13 +1016,14 @@ class ClickUpWorkspace:
         def execute(context) -> OperationOutcome:
             context.checkpoint(
                 "task_update_dispatch",
-                {"task_id": args.task_id, "requested_fields": sorted(body)},
+                {"task_id": args.task_id, "requested_fields": fields},
             )
-            task = self._task(self._request("PUT", f"/task/{args.task_id}", body=body))
+            task, status, extra = self._apply_update(args.task_id, body, args)
             return OperationOutcome(
                 TaskMutationResult(
-                    id=task.id, url=task.url, status=task.status
-                ).model_dump(mode="json")
+                    id=task.id, url=task.url or current.url, status=task.status, **extra
+                ).model_dump(mode="json"),
+                status=status,
             )
 
         return PreparedOperation(
@@ -801,13 +1032,16 @@ class ClickUpWorkspace:
                 "task_id": current.id,
                 "date_updated": current.date_updated,
                 "requested": body,
+                "add_tags": args.tag,
+                "remove_tags": args.remove_tag,
             },
             execute=execute,
         )
 
     def prepare_comment(self, args: CreateCommentArgs) -> PreparedOperation:
-        current, preview = self._prepare_current(args.task_id, "create comment")
-        preview["text_length"] = len(args.text)
+        current = self._lead(
+            self._request("GET", f"/task/{args.task_id}"), with_due=False
+        )
 
         def execute(context) -> OperationOutcome:
             context.checkpoint("comment_dispatch", {"task_id": args.task_id})
@@ -823,7 +1057,17 @@ class ClickUpWorkspace:
             )
 
         return PreparedOperation(
-            preview=preview,
+            preview={
+                "operation": "create comment",
+                "config": self.config_name,
+                "task_id": current.id,
+                "current": {
+                    "name": _bounded(current.name),
+                    "status": current.status,
+                },
+                "text": _bounded(args.text),
+                "text_length": len(args.text),
+            },
             fingerprint={
                 "task_id": current.id,
                 "date_updated": current.date_updated,
@@ -996,9 +1240,12 @@ class ClickUpWorkspace:
         return PreparedOperation(
             preview={
                 "operation": "create list",
+                "config": self.config_name,
                 **parent,
                 "name": args.name,
-                "description_length": len(args.description or ""),
+                "description": (
+                    None if args.description is None else _bounded(args.description)
+                ),
                 "existing_sibling_lists": len(names),
             },
             fingerprint={"parent": parent, "body": body, "siblings": names},
@@ -1007,7 +1254,8 @@ class ClickUpWorkspace:
 
     def prepare_list_update(self, args: UpdateListArgs) -> PreparedOperation:
         _, list_id = self._resolve_list(args.list, "tasks")
-        current = self._list_detail(self._request("GET", f"/list/{list_id}"))
+        raw_current = self._request("GET", f"/list/{list_id}")
+        current = self._list_detail(raw_current)
         body: dict[str, Any] = {}
         if args.name is not None:
             body["name"] = args.name
@@ -1026,11 +1274,21 @@ class ClickUpWorkspace:
                 ).model_dump(mode="json")
             )
 
+        changes = {}
+        if args.name is not None:
+            changes["name"] = _bounded_change(current.name, args.name)
+        if args.description is not None:
+            changes["description"] = _bounded_change(
+                raw_current.get("content") or None, args.description
+            )
+
         return PreparedOperation(
             preview={
                 "operation": "update list",
+                "config": self.config_name,
                 "list_id": list_id,
                 "current_name": current.name,
+                "changes": changes,
                 "requested_fields": sorted(body),
             },
             fingerprint={
@@ -1061,7 +1319,7 @@ class ClickUpWorkspace:
         ):
             value = getattr(args, flag)
             if value is not None:
-                params[key] = self._render_due_date(value)
+                params[key] = self._local_ms(value)
         raw = self._request("GET", f"/team/{self._workspace_id()}/task", params=params)
         rows = raw.get("tasks") or []
         if not isinstance(rows, list):
