@@ -9,7 +9,7 @@ runtime dispatch derived from one command declaration.
 `zcap-cli.v1`, `agent-context` schema v4, and envelope `zcap.v3` are independent
 versions. Successful data, confirmation-required artifacts, and dry-run
 previews go to stdout. Invalid input, vendor failures, and internal diagnostics
-go to stderr. A tool may choose to write these errors to stdout as well
+go to stderr. A tool may choose to write these errors to stdout instead
 (`errors_to_stdout=True`); exit codes and envelopes do not change. Every complete
 inline envelope is at most 4096 bytes.
 
