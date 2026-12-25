@@ -110,7 +110,11 @@ def unsubscribe_targets(value: str) -> list[str]:
         candidate = part.strip()
         if candidate.startswith("<") and candidate.endswith(">"):
             candidate = candidate[1:-1].strip()
-        if urllib.parse.urlsplit(candidate).scheme.lower() in {"https", "mailto"}:
+        try:
+            scheme = urllib.parse.urlsplit(candidate).scheme.lower()
+        except ValueError:
+            continue  # one sender's malformed URI must not stop a whole triage run
+        if scheme in {"https", "mailto"}:
             targets.append(candidate)
     return targets
 

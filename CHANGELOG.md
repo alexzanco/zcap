@@ -28,6 +28,8 @@ distribution names (`zcap`, `mailctl`, ...).
 - zcap-mailctl (breaking): the `mail apply` preview lists each unsubscribe
   destination and binds it into the confirmation. Destinations that do not fit
   in the preview are not contacted; they are returned in `unsubscribe_deferred`.
+- zcap-mailctl: a malformed `List-Unsubscribe` header no longer aborts the whole
+  `mail fetch` or `mail apply` run; the bad entry is skipped.
 - Upgraded locked `certifi`, `cryptography`, `pyasn1` and `urllib3`.
 
 ### Changed

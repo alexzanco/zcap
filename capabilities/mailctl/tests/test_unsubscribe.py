@@ -34,6 +34,13 @@ class OpenResponse:
         return None
 
 
+def test_targets_skip_a_malformed_uri_and_keep_the_rest() -> None:
+    assert unsubscribe.unsubscribe_targets("<https://[x>") == []
+    assert unsubscribe.unsubscribe_targets(
+        "<https://[x>, <mailto:leave@list.example>"
+    ) == ["mailto:leave@list.example"]
+
+
 def test_one_click_posts_rfc_8058_body(monkeypatch) -> None:
     seen: list[tuple[urllib.request.Request, int]] = []
 
