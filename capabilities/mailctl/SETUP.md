@@ -66,6 +66,15 @@ ignoring `HTTPS_PROXY`: a proxy would resolve the name outside that check.
 A batch preview that cannot fit every destination skips the unlisted ones; they
 are reported in `unsubscribe_deferred`.
 
+## Personal data
+
+Mail is personal data, mostly other people's. `mailctl` talks to the Gmail API
+and keeps on your machine: OAuth tokens in its configuration, and in its state
+directory (`~/.local/state/mailctl`) the audit log, message IDs from fetches, and
+large results, which include mail content. Whatever your agent reads is sent to
+the model provider it uses. You are responsible for having a lawful basis for
+that, for the provider's terms and for deleting data you no longer need.
+
 ## Agent-runtime integration
 
 Install [`skill/SKILL.md`](https://github.com/alexzanco/zcap/blob/main/capabilities/mailctl/skill/SKILL.md) using the agent runtime's documented skill mechanism and

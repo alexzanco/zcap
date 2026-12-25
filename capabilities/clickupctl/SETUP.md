@@ -52,6 +52,15 @@ the personal workspace, add no aliases. Keep one folder per area in ClickUp; age
 read `hierarchy get`, propose `lists create --folder ID`, and use `tasks search`
 for reviews.
 
+## Personal data
+
+Leads, tasks and comments can contain personal data such as contact details.
+`clickupctl` keeps on your machine the API token in its configuration and, in its
+state directory (`~/.local/state/clickupctl`), the audit log, a record of create
+requests and large results, which include task content. Whatever your agent reads
+is sent to the model provider it uses. You are responsible for having a lawful
+basis for that, for the provider's terms and for deleting data you no longer need.
+
 ## Agent-runtime integration
 
 Install [`skill/SKILL.md`](https://github.com/alexzanco/zcap/blob/main/capabilities/clickupctl/skill/SKILL.md) through the runtime's documented skill mechanism and make

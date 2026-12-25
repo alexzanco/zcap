@@ -78,6 +78,9 @@ kept, and the command tells you where they are.
 Each tool has a `SETUP.md` in `capabilities/<tool>/` and an agent skill in
 `capabilities/<tool>/skill/`.
 
+`mailctl`, `clickupctl` and `wactl` handle other people's personal data; each
+`SETUP.md` says what is stored locally and what reaches your model provider.
+
 ## Writing your own capability
 
 ```bash
@@ -118,7 +121,8 @@ uv run pytest -q
 
 More: [configuration and deployment](docs/configuration-and-deployment.md),
 [agent evals](docs/evals.md), [domain language](CONTEXT.md),
-[decision records](docs/adr/), [releasing](docs/RELEASING.md).
+[decision records](docs/adr/), [releasing](docs/RELEASING.md),
+[contributing](CONTRIBUTING.md), [security policy](SECURITY.md).
 
 ## License
 

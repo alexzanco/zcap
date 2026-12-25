@@ -38,6 +38,17 @@ wactl chats list --account operator --unread-only --json
 wactl messages fetch --account operator --chat "Anna" --limit 20 --json
 ```
 
+## Personal data
+
+Chats contain other people's personal data. `wactl` keeps on your machine a
+logged-in browser profile (which holds synced messages) and, in its state
+directory (`~/.local/state/wactl`), the audit log and large results, which include
+message text. Whatever your agent reads is sent to the model provider it uses.
+You are responsible for having a lawful basis for that, for the provider's terms
+and for deleting data you no longer need.
+
+## Agent-runtime integration
+
 For agent-runtime integration, make `wactl` available on the runtime's executable
 path and install [`skill/SKILL.md`](https://github.com/alexzanco/zcap/blob/main/capabilities/wactl/skill/SKILL.md) through its documented skill mechanism. Have the
 agent invoke only declared read operations. Keep setup human-run: the QR is a session
