@@ -61,10 +61,23 @@ do not copy credential YAML through an agent conversation.
 `mail unsubscribe` and the unsubscribe step of `mail apply` act on headers the
 sender wrote, so the preview names each destination. A mailto target may name one
 recipient, a one-line subject (200 characters) and a body (1000 characters).
+`mail apply` ignores that subject and body and sends "unsubscribe" as both; a
+list that needs its own token there is not unsubscribed. `mail unsubscribe`
+sends the sender's subject and body and shows both in the preview, unless they
+are too long to show, in which case it sends "unsubscribe" as well. An email
+sent this way is reported as `sent`, not as unsubscribed.
 One-click requests go only to publicly routable hosts and connect directly,
 ignoring `HTTPS_PROXY`: a proxy would resolve the name outside that check.
 A batch preview that cannot fit every destination skips the unlisted ones; they
 are reported in `unsubscribe_deferred`.
+
+## Blocking senders
+
+`mail apply` creates a Gmail trash filter only for a plain, complete From address,
+and names each one in the preview and the result. The From header is not
+authenticated (SPF, DKIM and DMARC results are not checked), so read the
+addresses before approving. Senders that do not fit in the preview are not
+blocked and their messages are left in place; they are in `block_deferred`.
 
 ## Personal data
 

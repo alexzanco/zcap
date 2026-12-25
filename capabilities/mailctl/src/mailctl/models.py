@@ -183,6 +183,9 @@ class TriageResult(StrictModel):
     processed: int = Field(ge=0)
     counts: dict[ResolvedCategory, int] = Field(default_factory=dict)
     unsubscribed: int = Field(default=0, ge=0)
+    unsubscribe_requests_sent: int = Field(default=0, ge=0)
+    block_requested: list[NonEmptyString] = Field(default_factory=list)
+    block_deferred: list[NonEmptyString] = Field(default_factory=list)
     needs_your_attention: list[ResolvedDecision] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     unsubscribe_deferred: list[NonEmptyString] = Field(default_factory=list)
@@ -234,6 +237,6 @@ class MailFetchResult(StrictModel):
 class UnsubscribeResult(StrictModel):
     """Bounded terminal result of one unsubscribe attempt."""
 
-    status: Literal["unsubscribed", "manual-needed"]
+    status: Literal["unsubscribed", "sent", "manual-needed"]
     method: Literal["one-click", "mailto", "manual"]
     url: str | None = None

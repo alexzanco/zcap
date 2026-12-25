@@ -148,7 +148,7 @@ def test_run_uses_mailto_without_one_click_marker() -> None:
 
     result = unsubscribe.run(client, "message")
 
-    assert result == {"status": "unsubscribed", "method": "mailto"}
+    assert result == {"status": "sent", "method": "mailto"}
     assert len(client.sent) == 1
 
 
@@ -195,7 +195,7 @@ def test_run_batch_defers_remainder_after_wall_clock_budget(monkeypatch) -> None
         lambda *_args, **_kwargs: {"status": "unsubscribed"},
     )
 
-    done, errors, deferred = unsubscribe.run_batch(
+    done, sent, errors, deferred = unsubscribe.run_batch(
         object(),
         ["one", "two"],
         {"one": target("one"), "two": target("two")},
@@ -204,6 +204,7 @@ def test_run_batch_defers_remainder_after_wall_clock_budget(monkeypatch) -> None
     )
 
     assert (done, errors, deferred) == (1, [], ["two"])
+    assert sent == 0
 
 
 def test_run_batch_continues_after_endpoint_error(monkeypatch) -> None:
@@ -216,7 +217,7 @@ def test_run_batch_continues_after_endpoint_error(monkeypatch) -> None:
 
     monkeypatch.setattr(unsubscribe, "perform", perform)
 
-    done, errors, deferred = unsubscribe.run_batch(
+    done, sent, errors, deferred = unsubscribe.run_batch(
         object(),
         ["bad", "good"],
         {"bad": target("bad"), "good": target("good")},
