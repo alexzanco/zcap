@@ -217,9 +217,18 @@ def test_fit_page_returns_a_short_list_unchanged() -> None:
 
     assert fit_page([{"id": 1}], lambda count: None, key="tasks") == {
         "tasks": [{"id": 1}],
+        "total": 1,
+        "truncated": False,
         "next_cursor": None,
+        "hint": None,
     }
-    assert fit_page([], lambda count: "more") == {"items": [], "next_cursor": "more"}
+    assert fit_page([], lambda count: "p2") == {
+        "items": [],
+        "total": 0,
+        "truncated": True,
+        "next_cursor": "p2",
+        "hint": "repeat with --cursor NEXT_CURSOR",
+    }
 
 
 def test_fit_page_still_advances_past_one_row_that_cannot_fit() -> None:
