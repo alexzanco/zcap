@@ -1,4 +1,9 @@
-# wactl setup
+# wactl setup (experimental)
+
+> **Experimental. Read this before you use it.** `wactl` automates WhatsApp Web
+> and is not an official WhatsApp client. WhatsApp's terms restrict automated
+> access, and your account can be banned. Use only your own account. It is
+> read-only and cannot send messages.
 
 Install the workspace, then check local readiness:
 

@@ -219,7 +219,15 @@ def _qr_path(config_name: str, account: str) -> Path:
     return path
 
 
+_WARNING = (
+    "EXPERIMENTAL: wactl automates WhatsApp Web. WhatsApp's terms restrict "
+    "automated access and your account can be banned. Use only your own account. "
+    "wactl is read-only."
+)
+
+
 def _setup(context: SetupContext) -> None:
+    context.say(_WARNING)
     chromium = check_chromium()
     if not chromium.ok:
         if not context.confirm(

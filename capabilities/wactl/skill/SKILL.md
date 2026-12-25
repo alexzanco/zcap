@@ -6,6 +6,8 @@ description: Read WhatsApp Web chats and messages through one audited, read-only
 # wactl
 
 Use `wactl` for audited, read-only WhatsApp Web access. It cannot send messages.
+It is experimental: WhatsApp's terms restrict automated access and the account
+can be banned, so use it only on the human's own account.
 
 Before a workflow or report, run `wactl session status --account ACCOUNT --json`.
 If an account is not logged in or a command exits 7 with the setup hint, stop and

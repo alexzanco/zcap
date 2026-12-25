@@ -73,7 +73,7 @@ kept, and the command tells you where they are.
 | `mailctl` | Gmail fetch, digests, labels, unsubscribe; confirmed message changes | Gmail API, through the Google client libraries |
 | `taskctl` | Task lists and tasks | Google Tasks, through the `gws` binary |
 | `clickupctl` | Leads, tasks and comments; confirmed mutations | ClickUp API |
-| `wactl` | Read-only access to chats and messages | WhatsApp Web, through Playwright |
+| `wactl` | **Experimental.** Read-only access to chats and messages. WhatsApp's terms restrict automated access and the account can be banned; use only your own | WhatsApp Web, through Playwright |
 
 Each tool has a `SETUP.md` in `capabilities/<tool>/` and an agent skill in
 `capabilities/<tool>/skill/`.
