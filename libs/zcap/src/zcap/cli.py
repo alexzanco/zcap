@@ -10,10 +10,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NoReturn
 
-from zcap import envelope
-from zcap.builtins import error_result, success_result
+from zcap import config, envelope
+from zcap.builtins import error_result
 from zcap.commands import Command, Option
-from zcap.delivery import deliver, validate_delivery_target
+from zcap.delivery import check_delivery_target, deliver
 from zcap.errors import ConfigError, ZcapError
 from zcap.runtime import InvocationResult, OperationRequest
 
@@ -176,16 +176,41 @@ class CapabilityCli:
             + "\n",
         )
 
-    def _success_result(
-        self, operation: str, value: object, *, delivery: str = "stdout"
+    def _delivered_result(
+        self, operation: str, result: InvocationResult, delivery: str
     ) -> ProcessResult:
-        payload = success_result(self.capability, operation, value).envelope
-        if delivery != "stdout":
-            receipt = deliver(payload, delivery)
-            payload = success_result(self.capability, operation, receipt).envelope
+        """Write the whole envelope to the file; report a receipt on stdout.
+
+        The operation has already run, so a failed write is only a warning.
+        """
+        full = result.unbounded or result.envelope
+        try:
+            receipt = deliver(full, delivery)
+        except Exception:
+            summary = dict(full)
+            summary["warnings"] = [
+                *full.get("warnings", []),
+                "delivery to file failed after the operation completed; the result "
+                "is here instead, so do not run the command again to get it",
+            ]
+        else:
+            summary = envelope.ok(
+                operation,
+                receipt,
+                warnings=full.get("warnings"),
+                dry_run=full.get("dry_run", False),
+            )
+            summary.update(
+                {key: full[key] for key in ("status", "invocation_id") if key in full}
+            )
+        bounded = envelope.finalize(
+            summary,
+            spill_dir=config.state_dir(self.capability) / "results",
+            name_hint=operation,
+        )
         return ProcessResult(
-            envelope.EXIT_OK,
-            stdout=json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            envelope.EXIT_OK if bounded["ok"] else envelope.EXIT_INTERNAL_ERROR,
+            stdout=json.dumps(bounded, ensure_ascii=False, separators=(",", ":"))
             + "\n",
         )
 
@@ -217,8 +242,9 @@ class CapabilityCli:
                     valid_values=[" ".join(path) for path in self._by_path],
                     help_command=f"{self.capability} --help",
                 )
+            delivery = getattr(parsed, "deliver", "stdout")
             if command.returns_data:
-                validate_delivery_target(getattr(parsed, "deliver", "stdout"))
+                check_delivery_target(delivery)
             reserved = {"json", "deliver", "config", "dry_run", "confirmation_id"}
             raw_args = {
                 option.destination: getattr(parsed, option.destination)
@@ -253,10 +279,8 @@ class CapabilityCli:
                 json.dumps(result.envelope, ensure_ascii=False, separators=(",", ":"))
                 + "\n"
             )
-            if result.exit_code == envelope.EXIT_OK and parsed.deliver != "stdout":
-                return self._success_result(
-                    command.operation, result.envelope, delivery=parsed.deliver
-                )
+            if result.exit_code == envelope.EXIT_OK and delivery != "stdout":
+                return self._delivered_result(command.operation, result, delivery)
             if result.exit_code in {
                 envelope.EXIT_OK,
                 envelope.EXIT_CONFIRMATION_REQUIRED,
@@ -307,9 +331,9 @@ class CapabilityCli:
     def run(self, argv: Sequence[str] | None = None) -> NoReturn:
         result = self.invoke(sys.argv[1:] if argv is None else argv)
         if result.stdout:
-            sys.stdout.write(result.stdout)
+            envelope.write(sys.stdout, result.stdout)
         if result.stderr:
-            sys.stderr.write(result.stderr)
+            envelope.write(sys.stderr, result.stderr)
         raise SystemExit(result.exit_code)
 
 

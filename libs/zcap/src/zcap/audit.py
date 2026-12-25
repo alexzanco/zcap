@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -30,13 +31,45 @@ _SECRET_KEYS = {
     "credentials",
     "id_token",
     "oauth_code",
+    "apikey",
+    "passphrase",
+    "passwd",
     "password",
+    "private_key",
     "proxy_authorization",
+    "pwd",
+    "raw_code_or_url",
+    "secret",
+    "secret_key",
+    "secrets",
+    "session",
+    "session_cookie",
+    "session_id",
+    "session_key",
+    "sessionid",
+    "tokens",
     "refresh_token",
     "set_cookie",
     "token",
     "verifier",
 }
+_SECRET_SUFFIXES = (
+    "_api_key",
+    "_cookie",
+    "_cookies",
+    "_credential",
+    "_credentials",
+    "_passphrase",
+    "_passwd",
+    "_password",
+    "_private_key",
+    "_pwd",
+    "_secret",
+    "_secret_key",
+    "_token",
+)
+# Where "accessToken" and "APIKey" split into words.
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 @dataclass(frozen=True)
@@ -71,10 +104,8 @@ def is_secret_key(key: Any) -> bool:
     """Return whether a field name is shaped like secret material."""
     if not isinstance(key, str):
         return False
-    normalized = key.casefold().replace("-", "_")
-    return normalized in _SECRET_KEYS or normalized.endswith(
-        ("_api_key", "_credential", "_credentials", "_secret", "_token")
-    )
+    normalized = _CAMEL_BOUNDARY.sub("_", key).casefold().replace("-", "_")
+    return normalized in _SECRET_KEYS or normalized.endswith(_SECRET_SUFFIXES)
 
 
 def audit_db_path(capability: str) -> Path:
@@ -140,7 +171,7 @@ def _redact(value: Any) -> Any:
             key: "[REDACTED]" if is_secret_key(key) else _redact(item)
             for key, item in value.items()
         }
-    if isinstance(value, list):
+    if isinstance(value, list | tuple):
         return [_redact(item) for item in value]
     return value
 
@@ -249,11 +280,16 @@ def read_mutation_invocations(
             grouped.setdefault(invocation_id, []).append(row)
 
     for invocation_id, rows in grouped.items():
+        # A capability may declare its own statuses, so any terminal row counts.
+        # Rows written before stages existed are recognised by their status.
         terminal = next(
             (
                 row.status
                 for row in reversed(rows)
-                if row.status in {"ok", "partial", "error"}
+                if row.status != "checkpoint"
+                and (
+                    row.stage == "terminal" or row.status in {"ok", "partial", "error"}
+                )
             ),
             None,
         )

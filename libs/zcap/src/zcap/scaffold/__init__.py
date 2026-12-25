@@ -169,9 +169,9 @@ def _parser() -> argparse.ArgumentParser:
         help="Install a built-in example CLI (calctl, mailctl, taskctl, ...).",
         description=(
             "Install a catalog tool as an isolated uv tool (pipx if uv is missing). "
-            "Source: --from, else $ZCAP_SOURCE (a checkout), else PyPI zcap-<name>. "
-            "Names outside the catalog are refused unless --from is given and "
-            "confirmed."
+            "Source: --from, else $ZCAP_SOURCE, else PyPI zcap-<name> (dependencies "
+            "not locked). A --from or $ZCAP_SOURCE install must be confirmed (--yes "
+            "without a terminal). Names outside the catalog are refused without --from."
         ),
     )
     install.add_argument("name")
