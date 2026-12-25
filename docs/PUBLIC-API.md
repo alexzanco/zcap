@@ -80,7 +80,8 @@ The names to start with.
 - `config_path`: where a named configuration is.
 - `state_dir`: a capability's private state folder.
 - `load_config`: reads and validates a configuration.
-- `write_config`: writes a configuration atomically.
+- `write_config`: writes a configuration atomically. Secret values are written
+  in clear text to the private file.
 
 ### `zcap.declare`
 
@@ -93,6 +94,13 @@ The names to start with.
 - `DoctorCheck`: the outcome of one health check.
 - `check_binary`: checks for a program on `PATH`.
 - `check_importable`: checks for a Python module.
+
+A doctor check returns a `DoctorCheck`. A check with one required parameter
+receives the `CapabilityConfiguration` selected by `doctor --config`; a check
+without one is called with no arguments. A check must change nothing and must not
+put a secret in `detail`. If the configuration is missing or invalid, `doctor`
+reports a failed `configuration` check and does not run the checks that need it.
+A check that raises counts as failed under its function name, and the others still run.
 
 ### `zcap.envelope`
 
@@ -136,7 +144,9 @@ The names to start with.
 
 ### `zcap.testing`
 
-- `assert_agent_context_snapshot`: fails when the public surface changed.
+- `assert_agent_context_snapshot`: fails when the tool's own commands, flags,
+  results or declared exit codes changed. Built-in commands and framework text
+  are not compared.
 - `regenerate_agent_context_snapshot`: writes the snapshot again.
 
 ### `zcap.vendors.google_onboarding`

@@ -14,6 +14,30 @@ distribution names (`zcap`, `mailctl`, ...).
 The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so the
 tools and the library no longer have to be updated together.
 
+### Added
+- zcap-python: A doctor check with one required parameter receives the selected
+  configuration, so it can test a login.
+- zcap-python: An unexpected error names the exception type in `suggestion`, and
+  `ZCAP_DEBUG=1` writes its traceback to stderr.
+
+### Changed
+- zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
+  `approval_pending`, `approval_denied`, `policy_denied` and `approval_unavailable`,
+  and the first command words `approval`, `mcp`, `policy` and `setup` are reserved.
+- zcap-python: `assert_agent_context_snapshot` compares only what the tool declares.
+  Committed snapshots stay valid.
+
+### Fixed
+- zcap-python: `write_config` stores the real value of a `SecretStr` or `SecretBytes`,
+  also inside models, lists and dicts, not `**********`. A file that already holds
+  the mask is refused with a request to run setup again. The default setup accepts
+  required secret fields through a hidden prompt.
+- zcap-python: An error about a broken configuration file no longer quotes its content.
+- zcap-python: `doctor` no longer reports a tool as healthy when its configuration is
+  missing but required, or invalid.
+- zcap-python: A doctor check that raises fails alone. Before, `doctor` lost the results
+  of all checks.
+
 ## zcap-python 1.0.0rc1 — 2026-12-25
 
 The release candidate of 1.0. Nothing in the public API or the CLI contract breaks

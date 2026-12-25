@@ -5,10 +5,15 @@ from __future__ import annotations
 import os
 import re
 import secrets
+from collections import deque
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
+import pydantic
 import yaml
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, SecretBytes, SecretStr, ValidationError
+from pydantic_core import to_jsonable_python
 
 from zcap.errors import ConfigError
 
@@ -40,6 +45,91 @@ def _contained_path(parent: Path, candidate: Path, *, kind: str) -> Path:
             f"{kind} path resolves outside its XDG root: {resolved_candidate}"
         )
     return resolved_candidate
+
+
+# What pydantic writes in place of a secret. zcap 0.x stored it in configurations.
+_MASK = "**********"
+_SECRET_TYPES = tuple(
+    kind
+    for kind in (SecretStr, SecretBytes, getattr(pydantic, "Secret", None))
+    if kind is not None
+)
+
+
+def _items(value: object) -> Iterator[tuple[str, object]]:
+    if isinstance(value, Mapping):
+        yield from ((str(key), item) for key, item in value.items())
+    elif isinstance(value, list | tuple | set | frozenset | deque):
+        yield from ((str(index), item) for index, item in enumerate(value))
+
+
+def _secret_paths(value: object, path: str = "") -> Iterator[tuple[str, Any]]:
+    """Yield the dotted path and object of every secret in a python-mode dump."""
+    if isinstance(value, _SECRET_TYPES):
+        yield path, value
+        return
+    for step, item in _items(value):
+        yield from _secret_paths(item, f"{path}.{step}" if path else step)
+
+
+def _secret_value(secret: Any) -> object:
+    value = secret.get_secret_value()
+    if isinstance(value, str | bytes):
+        return value
+    if isinstance(value, BaseModel):
+        return _stored_form(value)
+    return to_jsonable_python(value)
+
+
+def _reveal(plain: object, encoded: object) -> object:
+    """Put real secret values back where the JSON-mode dump has a mask.
+
+    ``plain`` and ``encoded`` are the python-mode and JSON-mode dumps of the same
+    model. Parts without a secret keep their JSON form.
+    """
+    if isinstance(plain, _SECRET_TYPES):
+        return _secret_value(plain)
+    if next(_secret_paths(plain), None) is None:
+        return encoded
+    if isinstance(plain, set | frozenset):
+        return [_reveal(item, None) for item in plain]
+    if (
+        isinstance(plain, Mapping)
+        and isinstance(encoded, dict)
+        and len(plain) == len(encoded)
+    ):
+        return {
+            key: _reveal(item, encoded[key])
+            for key, item in zip(encoded, plain.values(), strict=True)
+        }
+    if (
+        isinstance(plain, list | tuple | deque)
+        and isinstance(encoded, list)
+        and len(plain) == len(encoded)
+    ):
+        return [_reveal(*pair) for pair in zip(plain, encoded, strict=True)]
+    raise ConfigError(
+        "cannot store a secret: a custom serializer changes the shape around it"
+    )
+
+
+def _stored_form(value: BaseModel) -> object:
+    """Return what the private configuration file holds, secrets included."""
+    return _reveal(value.model_dump(), value.model_dump(mode="json"))
+
+
+def _holds_mask(value: object) -> bool:
+    if isinstance(value, str | bytes):
+        return value in (_MASK, _MASK.encode())
+    return any(_holds_mask(item) for _, item in _items(value))
+
+
+def _masked_error(capability: str, path: Path) -> ConfigError:
+    return ConfigError(
+        f"configuration {path} holds a masked value ({_MASK}) instead of the "
+        f"secret; ask the human operator to run `{capability} setup` again",
+        help_command=f"{capability} setup",
+    )
 
 
 def xdg_config_home() -> Path:
@@ -101,19 +191,34 @@ def load_config(
         raw = yaml.safe_load(path.read_text())
     except FileNotFoundError as error:
         raise ConfigError(f"config not found: {path}") from error
-    except (OSError, yaml.YAMLError) as error:
-        raise ConfigError(f"invalid YAML in {path}: {error}") from error
+    except yaml.YAMLError as error:
+        # The parser's own message quotes the file, which may hold a secret.
+        mark = getattr(error, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        raise ConfigError(f"invalid YAML in {path}{where}") from None
+    except (OSError, ValueError) as error:
+        raise ConfigError(
+            f"cannot read configuration {path}: {type(error).__name__}"
+        ) from None
 
     if not isinstance(raw, dict):
         raise ConfigError(f"config must be a YAML mapping: {path}")
 
     try:
-        return schema.model_validate(raw)
+        loaded = schema.model_validate(raw)
     except ValidationError as error:
+        if _holds_mask(raw):
+            raise _masked_error(capability, path) from None
         fields = ", ".join(
             ".".join(str(part) for part in item["loc"]) for item in error.errors()
         )
         raise ConfigError(f"invalid config fields in {path}: {fields}") from error
+    if any(
+        _holds_mask(secret.get_secret_value())
+        for _, secret in _secret_paths(loaded.model_dump(warnings=False))
+    ):
+        raise _masked_error(capability, path)
+    return loaded
 
 
 def list_configurations(capability: str) -> list[str]:
@@ -143,13 +248,14 @@ def write_config(capability: str, name: str, value: BaseModel) -> Path:
     path = config_path(capability, name)
     try:
         encoded = yaml.safe_dump(
-            value.model_dump(mode="json"),
+            _stored_form(value),
             sort_keys=False,
         ).encode()
     except (TypeError, ValueError, yaml.YAMLError) as error:
+        # These messages can quote a value, so only the type is reported.
         raise ConfigError(
-            f"cannot serialize configuration for {path}: {error}"
-        ) from error
+            f"cannot serialize configuration for {path}: {type(error).__name__}"
+        ) from None
 
     parent = path.parent
     parent.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import NoReturn
 
 from zcap import config, envelope
-from zcap.builtins import error_result
+from zcap.builtins import error_result, unexpected_result
 from zcap.commands import Command, Option
 from zcap.delivery import check_delivery_target, deliver
 from zcap.errors import ConfigError, ZcapError
@@ -186,7 +186,8 @@ class CapabilityCli:
         full = result.unbounded or result.envelope
         try:
             receipt = deliver(full, delivery)
-        except Exception:
+        except Exception as error:
+            envelope.debug_traceback(error)
             summary = dict(full)
             summary["warnings"] = [
                 *full.get("warnings", []),
@@ -299,8 +300,15 @@ class CapabilityCli:
             return self._error_result(
                 getattr(locals().get("command"), "operation", self.capability), error
             )
-        except Exception:
-            return self._error_result(self.capability, RuntimeError("internal error"))
+        except Exception as error:
+            result = unexpected_result(self.capability, self.capability, error)
+            return ProcessResult(
+                result.exit_code,
+                stderr=json.dumps(
+                    result.envelope, ensure_ascii=False, separators=(",", ":")
+                )
+                + "\n",
+            )
 
     def _legacy_replacement(self, arguments: Sequence[str]) -> str | None:
         joined = " ".join(arguments[:2])

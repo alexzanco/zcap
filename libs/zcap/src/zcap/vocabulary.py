@@ -23,6 +23,10 @@ BANNED_TOKENS = {
 }
 
 
+# First command words kept for the framework.
+RESERVED_COMMAND_WORDS = frozenset({"approval", "mcp", "policy", "setup"})
+
+
 def validate_command(command: object) -> None:
     """Fail construction when a declaration violates the public contract."""
     path = tuple(getattr(command, "path"))
@@ -30,6 +34,8 @@ def validate_command(command: object) -> None:
     names = [item.name for item in options]
     if not path or any(not token or token in BANNED_TOKENS for token in path):
         raise ValueError(f"invalid or banned command path: {path!r}")
+    if path[0] in RESERVED_COMMAND_WORDS:
+        raise ValueError(f"the command word {path[0]!r} is reserved by the framework")
     reason = getattr(command, "noncanonical_reason")
     if path[-1] not in CANONICAL_LEAVES and not (
         isinstance(reason, str) and reason.strip()

@@ -45,12 +45,23 @@ This is the one table of exit codes. Other documents refer to it.
 | 2 | Invalid input | `invalid_input`, `unknown_operation`, `idempotency_conflict` |
 | 3 | Not found | `not_found` |
 | 4 | Confirmation required; the preview is in the envelope | `confirmation_required` |
+| 5 | Reserved, not returned yet | `approval_pending` |
+| 6 | Reserved, not returned yet | `approval_denied`, `policy_denied` |
 | 7 | A vendor could not be reached; also a failed `doctor` check | `vendor_unavailable` |
+| 8 | Reserved, not returned yet | `approval_unavailable` |
 | 9 | A vendor failed | `vendor_error` |
 | 10 | Internal error, and every code not listed here | `internal_error`, `uncertain_outcome`, others |
 
 A capability may declare more codes for its own outcome statuses, from 1 to 125
-and outside this table. `agent-context` lists them in `exit_codes`.
+and outside this table, reserved rows included. The reserved error codes cannot
+be used as outcome statuses. `agent-context` lists the declared codes in
+`exit_codes`.
+
+A later release may let a rules file, written by the user, make any mutation
+return one of the reserved codes. Without a rules file nothing changes.
+
+The first word of a command cannot be `approval`, `mcp`, `policy` or `setup`.
+These words are reserved for the framework.
 
 Two human commands are outside the envelope contract. `<tool> setup` exits 0, 2
 when it stops, or 130 when interrupted. `zcap` exits 0, 1 on failure, or 2 on
@@ -75,10 +86,16 @@ in its declaration. Canonical flags include `--json`, `--limit`, `--dry-run`,
 `--confirmation-id`, `--config`, and `--deliver`; `--max`, `--max-results`,
 `--format`, `--output`, and `--yes` are not public vocabulary.
 
+An exception that nobody handled is `internal_error` with the message
+`internal error`. `suggestion` names the exception type, never its text. A person
+can set `ZCAP_DEBUG=1` to also write the traceback to stderr, before the error
+envelope. The traceback can hold secrets or personal data; it is never put in the
+envelope or the audit log.
+
 Structured errors contain `code` and `message`, plus `valid_values`,
 `suggestion`, and `help_command` whenever trusted declarations or schemas can
 provide them. They never contain tracebacks, raw vendor output, credentials, or
-personal payloads.
+personal payloads. `ZCAP_DEBUG=1` is the one way to print a traceback.
 
 Detailed schema-v4 flags include `input_name` when the public flag differs from the
 canonical operation input field. A transport selecting that command path passes
@@ -109,6 +126,13 @@ read result mismatch is a non-retryable internal error. If result validation fai
 after a mutation may have completed, the envelope remains process success with
 `status: "partial"`, its invocation ID, content-free result data, and a warning
 that the mutation must not be retried automatically.
+
+## Doctor
+
+`<tool> doctor [--config NAME]` changes nothing. It exits 7 when a check fails or
+when the selected configuration is required and missing, or invalid; the latter
+is reported as the check `configuration`. A capability's own checks may use the
+configuration to test a login with a read-only call.
 
 ## Introspection, configuration, and delivery
 
@@ -146,5 +170,7 @@ A change that breaks one of these needs a new contract or schema version.
 Not stable: message and warning texts, the value of a confirmation ID, spill file
 names, and the inside of the state folder. The commands and results of one tool
 belong to that tool's own version and `agent-context` snapshot.
+`zcap.testing.assert_agent_context_snapshot` compares only what the tool
+declares, so framework additions do not fail a tool's snapshot.
 
 The Python side is in [PUBLIC-API.md](PUBLIC-API.md).

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Union, get_args, get_origin
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, SecretBytes, SecretStr, ValidationError
 from pydantic_core import PydanticUndefined
 
 from zcap import config
@@ -118,7 +118,7 @@ def _core_field_type(annotation: object) -> object | None:
         if len(members) != 1:
             return None
         annotation = members[0]
-    if annotation in {str, int, float, bool, Path}:
+    if annotation in {str, int, float, bool, Path, SecretStr, SecretBytes}:
         return annotation
     if isinstance(annotation, type) and issubclass(annotation, Path):
         return Path
@@ -171,14 +171,20 @@ def default_setup_flow(context: SetupContext) -> None:
         raise SetupAbort("keeping existing configuration")
 
     raw: dict[str, object] = {}
+    hidden_answers: list[str] = []
     for field_name, field in fields.items():
         if supported[field_name] is None:
             continue
         default = _field_default(field)
         has_default = default is not PydanticUndefined
         prompt_name = field_name
-        if is_secret_key(field_name):
+        if is_secret_key(field_name) or supported[field_name] in {
+            SecretStr,
+            SecretBytes,
+        }:
             answer = context.ask_hidden(f"{prompt_name}: ")
+            if answer:
+                hidden_answers.append(answer)
         else:
             shown_default = (
                 str(default) if has_default and default is not None else None
@@ -196,7 +202,11 @@ def default_setup_flow(context: SetupContext) -> None:
         messages = []
         for item in error.errors(include_input=False, include_url=False):
             location = ".".join(str(part) for part in item["loc"])
-            messages.append(f"{location}: {item['msg']}")
+            message = item["msg"]
+            # A validator may repeat its input in the message.
+            for answer in hidden_answers:
+                message = message.replace(answer, "[REDACTED]")
+            messages.append(f"{location}: {message}")
         raise SetupAbort("invalid configuration: " + "; ".join(messages)) from error
     except ConfigError as error:
         raise SetupAbort(str(error)) from error
