@@ -225,9 +225,10 @@ def default_setup_flow(context: SetupContext) -> None:
     context.say(f"Next: {next_step}")
 
 
-def _write_error(capability_name: str, error: ConfigError) -> int:
-    result = error_result(capability_name, "setup", error)
-    sys.stderr.write(
+def _write_error(capability: Any, error: ConfigError) -> int:
+    result = error_result(capability.capability, "setup", error)
+    stream = sys.stdout if capability._errors_to_stdout else sys.stderr
+    stream.write(
         json.dumps(result.envelope, ensure_ascii=False, separators=(",", ":")) + "\n"
     )
     return result.exit_code
@@ -239,7 +240,7 @@ def run_setup(capability: Any, *, io: SetupIo | None = None) -> int:
     selected_io = io or SetupIo.terminal()
     if not selected_io.interactive:
         return _write_error(
-            capability.capability,
+            capability,
             ConfigError(
                 "setup is interactive and requires a terminal; agents must use "
                 "agent-context and the declared operations — see SETUP.md"

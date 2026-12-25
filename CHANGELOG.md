@@ -22,6 +22,8 @@ tools and the library no longer have to be updated together.
 - zcap-python: `VendorUnavailable(..., not_applied=True)` states that a change was certainly
   not applied. It then stays `vendor_unavailable` and retryable. Without it, a change is
   still `uncertain_outcome`.
+- zcap-python: `Capability(..., errors_to_stdout=True)` writes error envelopes to stdout.
+  The default stays stderr.
 
 ### Changed
 - zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
