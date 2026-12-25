@@ -52,11 +52,18 @@ class TasksListArgs(AccountArgs):
     show_assigned: bool = False
 
 
-class TaskGetArgs(AccountArgs):
+class TaskRefArgs(AccountArgs):
     tasklist_id: NonEmptyString | None = Field(
         default=None, description="Override task list ID."
     )
     task_id: NonEmptyString = Field(description="Google task ID.")
+
+
+class TaskGetArgs(TaskRefArgs):
+    full_notes: bool = Field(
+        default=False,
+        description="Return all notes, not only their first 1000 characters.",
+    )
 
 
 class CreateTaskArgs(AccountArgs):
@@ -119,7 +126,7 @@ class MoveTaskArgs(AccountArgs):
         return self
 
 
-class DeleteTaskArgs(TaskGetArgs):
+class DeleteTaskArgs(TaskRefArgs):
     pass
 
 

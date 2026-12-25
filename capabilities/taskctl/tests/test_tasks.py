@@ -108,6 +108,7 @@ def test_tasks_list_uses_active_defaults_and_projects_assigned_task() -> None:
     rendered = result["tasks"][0]
     assert rendered["due"] == "2026-07-23"
     assert len(rendered["notes"]) == 1000
+    assert rendered["notes_truncated"] is True
     assert rendered["assigned"] is True
     assert rendered["assignment_surface"] == "DOCUMENT"
     assert "links" not in rendered

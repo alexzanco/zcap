@@ -41,6 +41,7 @@ from taskctl.results import (
 )
 
 GwsRunner = Callable[..., Any]
+NOTES_LIMIT = 1000
 
 
 class GoogleTasks:
@@ -94,7 +95,14 @@ class GoogleTasks:
         return date.fromisoformat(value[:10])
 
     @classmethod
-    def _task(cls, raw: Any, *, account: str, tasklist_id: str) -> TaskResult:
+    def _task(
+        cls,
+        raw: Any,
+        *,
+        account: str,
+        tasklist_id: str,
+        full_notes: bool = False,
+    ) -> TaskResult:
         try:
             if not isinstance(raw, dict):
                 raise TypeError("task response is not an object")
@@ -105,12 +113,18 @@ class GoogleTasks:
             if assignment and surface not in {"DOCUMENT", "SPACE", "GMAIL"}:
                 surface = "UNKNOWN"
             notes = raw.get("notes")
+            truncated = (
+                not full_notes and isinstance(notes, str) and len(notes) > NOTES_LIMIT
+            )
+            if truncated:
+                notes = notes[:NOTES_LIMIT]
             return TaskResult(
                 account=account,
                 tasklist_id=tasklist_id,
                 id=raw.get("id"),
                 title=raw.get("title", ""),
-                notes=notes[:1000] if isinstance(notes, str) else None,
+                notes=notes if isinstance(notes, str) else None,
+                notes_truncated=truncated,
                 status=raw.get("status"),
                 due=cls._due(raw.get("due")),
                 completed=raw.get("completed"),
@@ -241,7 +255,10 @@ class GoogleTasks:
             ],
         )
         return self._task(
-            raw, account=args.account, tasklist_id=tasklist_id
+            raw,
+            account=args.account,
+            tasklist_id=tasklist_id,
+            full_notes=args.full_notes,
         ).model_dump(mode="json")
 
     def _create_identity(
@@ -457,10 +474,12 @@ class GoogleTasks:
                 "position": preview_state.position,
             },
         }
-        return tasklist_id, preview_state, preview
+        return tasklist_id, preview_state, preview, raw.get("notes") or ""
 
     def prepare_update(self, args: UpdateTaskArgs) -> PreparedOperation:
-        tasklist_id, current, preview = self._prepare_current(args, "update task")
+        tasklist_id, current, preview, stored_notes = self._prepare_current(
+            args, "update task"
+        )
         requested = {
             field
             for field in {"title", "notes", "due", "status"} & args.model_fields_set
@@ -471,6 +490,12 @@ class GoogleTasks:
             value = getattr(args, field)
             body[field] = render_due(value) if field == "due" else value
         preview["requested_fields"] = sorted(requested)
+        if args.notes is not None and len(args.notes) < len(stored_notes):
+            preview["warning"] = (
+                "the new notes are shorter than the stored notes "
+                f"({len(args.notes)} vs {len(stored_notes)} characters); unless that "
+                "is intended, read them with tasks get --full-notes first"
+            )
 
         def execute(_context) -> OperationOutcome:
             raw = self._dispatch(
@@ -499,7 +524,7 @@ class GoogleTasks:
         )
 
     def prepare_move(self, args: MoveTaskArgs) -> PreparedOperation:
-        tasklist_id, current, preview = self._prepare_current(args, "move task")
+        tasklist_id, current, preview, _ = self._prepare_current(args, "move task")
         params = {
             "tasklist": tasklist_id,
             "task": args.task_id,
@@ -539,7 +564,7 @@ class GoogleTasks:
         )
 
     def prepare_delete(self, args: DeleteTaskArgs) -> PreparedOperation:
-        tasklist_id, current, preview = self._prepare_current(args, "delete task")
+        tasklist_id, current, preview, _ = self._prepare_current(args, "delete task")
 
         def execute(_context) -> OperationOutcome:
             self._dispatch(

@@ -50,7 +50,10 @@ class EventResult(ResultModel):
     start: str | None = None
     end: str | None = None
     location: str | None = None
-    description: str | None = Field(default=None, max_length=1000)
+    description: str | None = None
+    description_truncated: bool = False
+    recurring_event_id: str | None = None
+    series_master: bool = False
     attendee_count: int = Field(default=0, ge=0)
     reminders: EventReminderStateResult | None = None
 

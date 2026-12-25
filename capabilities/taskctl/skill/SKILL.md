@@ -33,6 +33,17 @@ taskctl tasks list --account personal --tasklist-id "@default" --json
 taskctl tasks get --account personal --tasklist-id "@default" --task-id "TASK_ID" --json
 ```
 
+Results cut notes at 1000 characters and then set `notes_truncated`. An update
+replaces all the notes, so never build new notes from a cut text. Read the full
+text first:
+
+```bash
+taskctl tasks get --account personal --task-id "TASK_ID" --full-notes --json
+```
+
+A large result comes back as a file path; read the file. The update preview
+warns when the new notes are shorter than the stored ones; tell the user.
+
 Due values are calendar dates (`YYYY-MM-DD`), never timed deadlines. Assigned
 Docs, Chat, or Gmail tasks may be read with `--show-assigned`, but taskctl v1
 will not update, move, or delete them.

@@ -6,7 +6,7 @@ import base64
 import hashlib
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +27,7 @@ from calctl.models import (
     EventPreview,
     EventsListArgs,
     FreeBusyArgs,
+    GetEventArgs,
     ReminderState,
     UpdateEventArgs,
     render_datetime,
@@ -45,6 +46,30 @@ from calctl.results import (
 )
 
 GwsRunner = Callable[..., Any]
+DESCRIPTION_LIMIT = 1000
+
+
+def _moment(value: dict) -> date | datetime:
+    """The instant or all-day date of an event boundary, however it is written."""
+    if "dateTime" in value:
+        return datetime.fromisoformat(value["dateTime"])
+    return date.fromisoformat(value["date"])
+
+
+def _same_content(existing: dict, requested: dict) -> bool:
+    """Compare a stored event with a create body, ignoring Google's re-rendering."""
+    if any(
+        (existing.get(key) or "") != (requested.get(key) or "")
+        for key in ("summary", "description", "location")
+    ):
+        return False
+    try:
+        return all(
+            _moment(existing[key]) == _moment(requested[key])
+            for key in ("start", "end")
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 class CalendarEvents:
@@ -145,7 +170,13 @@ class CalendarEvents:
         )
 
     @staticmethod
-    def _event(raw: Any, *, account: str, calendar_id: str) -> EventResult:
+    def _event(
+        raw: Any,
+        *,
+        account: str,
+        calendar_id: str,
+        full_description: bool = False,
+    ) -> EventResult:
         try:
             if not isinstance(raw, dict):
                 raise TypeError("event response is not an object")
@@ -154,6 +185,13 @@ class CalendarEvents:
             attendees = raw.get("attendees") or []
             description = raw.get("description")
             reminder_state = CalendarEvents._normalize_reminders(raw.get("reminders"))
+            truncated = (
+                not full_description
+                and isinstance(description, str)
+                and len(description) > DESCRIPTION_LIMIT
+            )
+            if truncated:
+                description = description[:DESCRIPTION_LIMIT]
             return EventResult(
                 account=account,
                 calendar_id=calendar_id,
@@ -163,9 +201,10 @@ class CalendarEvents:
                 start=start.get("dateTime") or start.get("date"),
                 end=end.get("dateTime") or end.get("date"),
                 location=raw.get("location"),
-                description=(
-                    description[:1000] if isinstance(description, str) else None
-                ),
+                description=(description if isinstance(description, str) else None),
+                description_truncated=truncated,
+                recurring_event_id=raw.get("recurringEventId"),
+                series_master=bool(raw.get("recurrence")),
                 attendee_count=len(attendees) if isinstance(attendees, list) else 0,
                 reminders=(
                     EventReminderStateResult.model_validate(
@@ -236,6 +275,9 @@ class CalendarEvents:
             "maxResults": args.max_results,
             "q": args.query,
             "pageToken": args.cursor,
+            # Occurrences, not series masters with their first-ever start.
+            "singleEvents": True,
+            "orderBy": "startTime",
         }
         calendar_id = self.calendar_id(args.account, args.calendar_id)
         raw = self._dispatch(
@@ -273,6 +315,25 @@ class CalendarEvents:
             raise VendorError(
                 "Google Calendar returned an invalid event list"
             ) from error
+
+    def get(self, args: GetEventArgs):
+        calendar_id = self.calendar_id(args.account, args.calendar_id)
+        raw = self._dispatch(
+            args.account,
+            [
+                "calendar",
+                "events",
+                "get",
+                "--params",
+                json.dumps({"calendarId": calendar_id, "eventId": args.event_id}),
+            ],
+        )
+        return self._event(
+            raw,
+            account=args.account,
+            calendar_id=calendar_id,
+            full_description=args.full_description,
+        ).model_dump(mode="json")
 
     def agenda(self, args: AgendaArgs):
         time_min = datetime.now(UTC)
@@ -450,20 +511,12 @@ class CalendarEvents:
                         json.dumps({"calendarId": calendar_id, "eventId": event_id}),
                     ],
                 )
-                existing_fields = {
-                    key: raw.get(key)
-                    for key in ("summary", "description", "location", "start", "end")
-                    if raw.get(key) is not None
-                }
-                expected_fields = {
-                    key: value for key, value in body.items() if key != "reminders"
-                }
                 reminder_conflict = False
                 if "reminders" in body:
                     current_reminders = self._normalize_reminders(raw.get("reminders"))
                     requested_reminders = self._normalize_reminders(body["reminders"])
                     reminder_conflict = current_reminders != requested_reminders
-                if existing_fields != expected_fields or reminder_conflict:
+                if not _same_content(raw, body) or reminder_conflict:
                     raise ConfigError(
                         "request ID already names an event with different content",
                         code="idempotency_conflict",
@@ -505,6 +558,33 @@ class CalendarEvents:
             ],
         )
         current_reminders = self._normalize_reminders(event.get("reminders"))
+        series_master = bool(event.get("recurrence"))
+        occurrence_of = event.get("recurringEventId")
+        if series_master and not args.series:
+            raise ConfigError(
+                f"event {args.event_id!r} is a whole recurring series; "
+                f"{verb} would affect every occurrence",
+                suggestion=(
+                    "for one occurrence use its own id from events list; "
+                    "pass --series only if every occurrence should be affected"
+                ),
+                help_command=f"calctl events {verb} --help",
+            )
+        if args.series and not series_master:
+            raise ConfigError(
+                f"--series applies only to a series master; event {args.event_id!r} "
+                + (
+                    f"is one occurrence of series {occurrence_of!r}"
+                    if occurrence_of
+                    else "does not repeat"
+                ),
+                suggestion=(
+                    f"use --event-id {occurrence_of} with --series for the series"
+                    if occurrence_of
+                    else "remove --series"
+                ),
+                help_command=f"calctl events {verb} --help",
+            )
         preview_state = EventPreview.model_validate(
             {
                 "id": event.get("id") or args.event_id,
@@ -513,6 +593,8 @@ class CalendarEvents:
                 "summary": event.get("summary"),
                 "start": event.get("start") or {},
                 "end": event.get("end") or {},
+                "recurrence": event.get("recurrence") or [],
+                "recurring_event_id": occurrence_of,
                 "attendees": [
                     {
                         "email": attendee.get("email"),
@@ -532,11 +614,22 @@ class CalendarEvents:
             or preview_state.start.get("date")
             or "unknown start"
         )
+        if "date" in preview_state.start:
+            rendered_start += ", all day"
         summary = preview_state.summary or "(untitled)"
         preview = (
             f"would {verb} event {summary!r} ({rendered_start}) — "
             f"currently has {len(preview_state.attendees)} attendee(s)"
         )
+        if series_master:
+            preview += (
+                f"; this would {verb} the WHOLE SERIES: every occurrence, past and "
+                "future (the start shown is the first one)"
+            )
+        elif occurrence_of:
+            preview += "; this occurrence only (the rest of the series is unchanged)"
+        else:
+            preview += "; a single event (does not repeat)"
         if isinstance(args, UpdateEventArgs):
             requested_reminders = self._render_requested_reminders(args)
             if requested_reminders is not None:
@@ -545,6 +638,18 @@ class CalendarEvents:
                     "; reminders: "
                     f"{self._describe_reminders(preview_state.reminders)} to "
                     f"{self._describe_reminders(proposed_reminders)}"
+                )
+            stored = event.get("description")
+            if (
+                args.description is not None
+                and isinstance(stored, str)
+                and len(args.description) < len(stored)
+            ):
+                preview += (
+                    "; WARNING: the new description is shorter than the stored one "
+                    f"({len(args.description)} vs {len(stored)} characters). Unless "
+                    "that is intended, read it with events get --full-description "
+                    "first"
                 )
 
         def execute(_context) -> OperationOutcome:

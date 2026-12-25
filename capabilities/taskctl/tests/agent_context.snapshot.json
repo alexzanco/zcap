@@ -846,8 +846,12 @@
               },
               "notes": {
                 "default": null,
-                "maxLength": 1000,
+                "maxLength": 8192,
                 "type": "string"
+              },
+              "notes_truncated": {
+                "default": false,
+                "type": "boolean"
               },
               "parent": {
                 "default": null,
@@ -1066,6 +1070,18 @@
           "description": "Deliver successful data to stdout or a private file."
         },
         {
+          "name": "--full-notes",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "schema": {
+            "default": false,
+            "description": "Return all notes, not only their first 1000 characters.",
+            "type": "boolean"
+          },
+          "description": "Return all notes, not only their first 1000 characters."
+        },
+        {
           "name": "--json",
           "type": "boolean",
           "required": false,
@@ -1137,8 +1153,12 @@
           },
           "notes": {
             "default": null,
-            "maxLength": 1000,
+            "maxLength": 8192,
             "type": "string"
+          },
+          "notes_truncated": {
+            "default": false,
+            "type": "boolean"
           },
           "parent": {
             "default": null,
@@ -1345,8 +1365,12 @@
                 },
                 "notes": {
                   "default": null,
-                  "maxLength": 1000,
+                  "maxLength": 8192,
                   "type": "string"
+                },
+                "notes_truncated": {
+                  "default": false,
+                  "type": "boolean"
                 },
                 "parent": {
                   "default": null,
@@ -1598,8 +1622,12 @@
               },
               "notes": {
                 "default": null,
-                "maxLength": 1000,
+                "maxLength": 8192,
                 "type": "string"
+              },
+              "notes_truncated": {
+                "default": false,
+                "type": "boolean"
               },
               "parent": {
                 "default": null,
@@ -1843,8 +1871,12 @@
               },
               "notes": {
                 "default": null,
-                "maxLength": 1000,
+                "maxLength": 8192,
                 "type": "string"
+              },
+              "notes_truncated": {
+                "default": false,
+                "type": "boolean"
               },
               "parent": {
                 "default": null,
