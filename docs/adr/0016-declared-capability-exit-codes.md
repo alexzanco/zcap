@@ -20,7 +20,7 @@ of scope: framework errors continue to use the stable taxonomy in
 `EXIT_OK` or `EXIT_VENDOR_UNAVAILABLE`; that reserved code remains a framework
 concern.
 
-This remains consistent with [ADR-0001](0001-no-dependency-on-zanco-agentic-backbone.md)
+This remains consistent with [ADR-0001](0001-no-dependency-on-other-projects.md)
 and [ADR-0012](0012-canonical-invocation-and-result-contracts.md): it is a
 generic extension point, not a dependency on a particular orchestration
 framework or consumer. There is currently no in-repository adopter; that is
