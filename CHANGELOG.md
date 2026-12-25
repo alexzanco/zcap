@@ -14,6 +14,13 @@ distribution names (`zcap`, `mailctl`, ...).
 The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so the
 tools and the library no longer have to be updated together.
 
+### Fixed
+- zcap-python: `write_config` stores the real value of a `SecretStr` or `SecretBytes`,
+  also inside models, lists and dicts, not `**********`. A file that already holds
+  the mask is refused with a request to run setup again. The default setup accepts
+  required secret fields through a hidden prompt.
+- zcap-python: An error about a broken configuration file no longer quotes its content.
+
 ## zcap-python 1.0.0rc1 — 2026-12-25
 
 The release candidate of 1.0. Nothing in the public API or the CLI contract breaks

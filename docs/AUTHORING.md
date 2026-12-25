@@ -98,6 +98,11 @@ schema can expose `for_onboarding()` and pass it as
 `onboarding=OnboardingMode.IF_CONFIG_MISSING` may use it. Existing invalid or
 insecure configuration never falls back to onboarding defaults.
 
+Use pydantic's `SecretStr` or `SecretBytes` for a secret. `config.write_config`
+stores the real value in the private file, and the value stays hidden in
+summaries and `repr`. A file that holds `**********` instead of a secret is
+refused: run setup again.
+
 ## 4. The three operation modes
 
 - `@capability.read` is for operations that do not change state.
@@ -338,9 +343,10 @@ it; `Capability.invoke()` never prompts and continues to reject `setup` as an
 unknown operation.
 
 The default flow supports flat configuration schemas whose required fields are
-strings, integers, floats, booleans, paths, or optional forms of those types. It
-prompts secret-shaped fields through hidden input, validates the complete model,
-and writes it with `config.write_config`. For a schema needing domain guidance,
+strings, integers, floats, booleans, paths, `SecretStr`, `SecretBytes`, or
+optional forms of those types. It prompts secret types and secret-shaped field
+names through hidden input, validates the complete model, and writes it with
+`config.write_config`. For a schema needing domain guidance,
 register one flow with `capability.register_setup_flow(flow)`.
 
 The Google onboarding preset registers its guided flow automatically unless the

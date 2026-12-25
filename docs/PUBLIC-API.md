@@ -80,7 +80,8 @@ The names to start with.
 - `config_path`: where a named configuration is.
 - `state_dir`: a capability's private state folder.
 - `load_config`: reads and validates a configuration.
-- `write_config`: writes a configuration atomically.
+- `write_config`: writes a configuration atomically. Secret values are written
+  in clear text to the private file.
 
 ### `zcap.declare`
 
