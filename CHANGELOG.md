@@ -46,6 +46,9 @@ tools and the library no longer have to be updated together.
   of all checks.
 - zcap-python: A `--confirmation-id` that is not ASCII counts as a wrong id. Before, the
   command failed with `internal_error`.
+- zcap-python: When the default setup changes an existing configuration, Enter keeps the
+  current value of a field. Before, it dropped optional secrets, went back to schema
+  defaults and could store an empty required value.
 
 ## zcap-python 1.0.0rc1 — 2026-12-25
 
