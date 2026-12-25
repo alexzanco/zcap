@@ -81,6 +81,31 @@ def _validated_mapping(
     return projected
 
 
+def _without_hidden(
+    detail: dict[str, JSONValue], args: BaseModel, hidden: frozenset[str]
+) -> dict[str, JSONValue]:
+    """Drop hidden-input fields, by name or by value, from an audit projection."""
+    values = [getattr(args, name, None) for name in hidden]
+    return {
+        key: value
+        for key, value in detail.items()
+        if key not in hidden and value not in values
+    }
+
+
+def _argument_preview(
+    operation: Operation, args: BaseModel, detail: dict[str, JSONValue]
+) -> dict[str, JSONValue]:
+    """Describe an unconfirmed dry run without echoing raw argument values."""
+    preview: dict[str, JSONValue] = (
+        dict(detail)
+        if operation.projects_arguments and detail
+        else {"fields": sorted(type(args).model_fields)}
+    )
+    preview.update({name: "[redacted]" for name in operation.hidden_fields})
+    return preview
+
+
 def _confirmation_id(
     *,
     capability: str,
@@ -127,6 +152,8 @@ class Operation:
     _prepare: Prepare | None
     audit_detail: AuditDetail
     result_model: type[BaseModel] | None
+    hidden_fields: frozenset[str]
+    projects_arguments: bool
 
     def __init__(
         self,
@@ -138,6 +165,8 @@ class Operation:
         prepare: Prepare | None,
         audit_detail: AuditDetail,
         result_model: type[BaseModel] | None,
+        hidden_fields: frozenset[str] = frozenset(),
+        projects_arguments: bool | None = None,
     ) -> None:
         if constructor is not _OPERATION_CONSTRUCTOR:
             raise TypeError("use an Operation named constructor")
@@ -148,6 +177,14 @@ class Operation:
         object.__setattr__(self, "_prepare", prepare)
         object.__setattr__(self, "audit_detail", audit_detail)
         object.__setattr__(self, "result_model", result_model)
+        object.__setattr__(self, "hidden_fields", hidden_fields)
+        object.__setattr__(
+            self,
+            "projects_arguments",
+            audit_detail is not _empty_audit_detail
+            if projects_arguments is None
+            else projects_arguments,
+        )
 
     @classmethod
     def read(
@@ -158,6 +195,8 @@ class Operation:
         *,
         audit_detail: AuditDetail = _empty_audit_detail,
         result_model: type[BaseModel] | None = None,
+        hidden_fields: frozenset[str] = frozenset(),
+        projects_arguments: bool | None = None,
     ) -> Operation:
         return cls(
             _OPERATION_CONSTRUCTOR,
@@ -168,6 +207,8 @@ class Operation:
             None,
             audit_detail,
             result_model,
+            hidden_fields,
+            projects_arguments,
         )
 
     @classmethod
@@ -179,6 +220,8 @@ class Operation:
         *,
         audit_detail: AuditDetail = _empty_audit_detail,
         result_model: type[BaseModel] | None = None,
+        hidden_fields: frozenset[str] = frozenset(),
+        projects_arguments: bool | None = None,
     ) -> Operation:
         return cls(
             _OPERATION_CONSTRUCTOR,
@@ -189,6 +232,8 @@ class Operation:
             None,
             audit_detail,
             result_model,
+            hidden_fields,
+            projects_arguments,
         )
 
     @classmethod
@@ -200,6 +245,8 @@ class Operation:
         *,
         audit_detail: AuditDetail = _empty_audit_detail,
         result_model: type[BaseModel] | None = None,
+        hidden_fields: frozenset[str] = frozenset(),
+        projects_arguments: bool | None = None,
     ) -> Operation:
         return cls(
             _OPERATION_CONSTRUCTOR,
@@ -210,6 +257,8 @@ class Operation:
             prepare,
             audit_detail,
             result_model,
+            hidden_fields,
+            projects_arguments,
         )
 
     @property
@@ -329,6 +378,7 @@ class OperationRegistry:
             detail = _validated_mapping(
                 operation.audit_detail(args), label="audit detail"
             )
+            detail = _without_hidden(detail, args, operation.hidden_fields)
         except Exception as error:
             self._record(
                 name,
@@ -411,7 +461,11 @@ class OperationRegistry:
                 status="dry_run",
                 detail=detail,
             )
-            return envelope.ok(name, {"planned": str(args)}, dry_run=True)
+            return envelope.ok(
+                name,
+                {"planned": _argument_preview(operation, args, detail)},
+                dry_run=True,
+            )
 
         matched = operation.requires_confirmation
         if operation.mutates:

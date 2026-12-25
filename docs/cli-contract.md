@@ -42,7 +42,11 @@ fixed arguments, or onboarding.
 
 ## Safety, retries, and bounded reads
 
-Consequential operations expose `--dry-run`; confirmation binds validated
+Consequential operations expose `--dry-run`. For an unconfirmed mutation the
+dry run's `planned` value is the operation's audit projection (or only the
+argument field names when it declares none), never the raw arguments;
+hidden-input fields are redacted, and such commands have no `--dry-run` example.
+Confirmation binds validated
 arguments, canonical preview, and prepared provider state. It is not human
 authorization. Calendar creation additionally requires a caller request ID and
 a deterministic provider ID so retrying an identical confirmed request returns

@@ -250,7 +250,7 @@ class CapabilityDeclaration:
                         "-", "_"
                     ).upper()
                     generated += f" {option.name} {placeholder}"
-            if declared.mode != "read":
+            if declared.mode != "read" and not declared.command.hidden_input_argument:
                 generated += " --dry-run"
             generated += " --json"
             command_examples = (generated,)
@@ -392,7 +392,7 @@ class CapabilityDeclaration:
                             "-", "_"
                         ).upper()
                         generated += f" {option.name} {placeholder}"
-                if mode != "read":
+                if mode != "read" and hidden_input is None:
                     generated += " --dry-run"
                 generated += " --json"
                 command_examples = (generated,)
@@ -519,6 +519,12 @@ class CapabilityDeclaration:
                     dispatch,
                     audit_detail=audit_detail,
                     result_model=item.result_model,
+                    hidden_fields=frozenset(
+                        {item.command.hidden_input_argument} - {None}
+                    ),
+                    projects_arguments=(
+                        item.audit_detail is not _default_audit_detail
+                    ),
                 )
             )
         return registry
