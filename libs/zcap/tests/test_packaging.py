@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import runpy
 import tomllib
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def test_distribution_declares_and_contains_its_license(package) -> None:
 def test_tool_requires_the_fixed_framework(tool) -> None:
     metadata = project(REPOSITORY / "capabilities" / tool)
 
-    assert "zcap-python>=0.8,<0.9" in metadata["dependencies"]
+    assert "zcap-python>=0.8,<2" in metadata["dependencies"]
 
 
 @pytest.mark.parametrize("tool", TOOLS)
@@ -69,3 +70,19 @@ def test_scaffold_generates_the_same_license_setup(tmp_path, monkeypatch) -> Non
     assert "MIT License" in text
     assert "COPYRIGHT HOLDER" in text
     assert "Alex" not in text
+
+
+@pytest.mark.parametrize(
+    "requirement, lower",
+    [
+        ("zcap-python>=0.8,<2", "0.8"),
+        ("zcap-python>=1.0.0rc1,<2", "1.0.0rc1"),
+        ("zcap-python>=1.0,<2", "1.0"),
+    ],
+)
+def test_the_lower_bound_script_reads_release_candidates(requirement, lower) -> None:
+    script = runpy.run_path(str(REPOSITORY / "scripts" / "zcap_lower_bound.py"))
+
+    match = script["REQUIREMENT"].search(f'"{requirement}"')
+
+    assert match and match[1] == lower

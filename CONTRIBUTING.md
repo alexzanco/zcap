@@ -1,7 +1,7 @@
 # Contributing
 
-Pull requests and issues are welcome. zcap is pre-1.0, so the CLI contract and
-the APIs can still change; for a larger change, open an issue first.
+Pull requests and issues are welcome. The CLI contract and the Python API are
+stable in 1.x (see [docs/PUBLIC-API.md](docs/PUBLIC-API.md)); for a larger change, open an issue first.
 
 ## Setup
 

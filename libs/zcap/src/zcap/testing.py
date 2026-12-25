@@ -65,3 +65,8 @@ def assert_agent_context_snapshot(cli: Any, snapshot_path: str | Path) -> None:
         f"agent-context snapshot differs; regenerate {path} and review the diff:\n"
         f"{diff}"
     )
+
+__all__ = [
+    "assert_agent_context_snapshot",
+    "regenerate_agent_context_snapshot",
+]

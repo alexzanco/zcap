@@ -15,7 +15,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "pydantic",
-    "zcap-python>=0.8,<0.9",
+    "zcap-python>=0.8,<2",
 ]
 
 [project.scripts]
@@ -24,6 +24,15 @@ ${name} = "${package}.capability:main"
 ${uv_sources}
 [dependency-groups]
 dev = ["pytest", "ruff"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+# Generated lines contain the capability name, so a long name passes 88 columns.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+# Named, so imports sort the same whichever folder ruff is run from.
+known-first-party = ["${package}"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

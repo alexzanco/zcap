@@ -528,3 +528,9 @@ class CapabilityDeclaration:
                 )
             )
         return registry
+
+__all__ = [
+    "CliFlag",
+    "CliValue",
+    "CapabilityDeclaration",
+]
