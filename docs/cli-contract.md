@@ -9,7 +9,9 @@ runtime dispatch derived from one command declaration.
 `zcap-cli.v1`, `agent-context` schema v4, and envelope `zcap.v3` are independent
 versions. Successful data, confirmation-required artifacts, and dry-run
 previews go to stdout. Invalid input, vendor failures, and internal diagnostics
-go to stderr. Every complete inline envelope is at most 4096 bytes.
+go to stderr. A tool may choose to write these errors to stdout instead
+(`errors_to_stdout=True`); exit codes and envelopes do not change. Every complete
+inline envelope is at most 4096 bytes.
 
 Every data command accepts the exact, idempotent `--json` flag and
 `--deliver stdout|file:<path>`. JSON is the only v1 data format. File delivery
@@ -71,7 +73,8 @@ wrong usage.
 ## Retries
 
 Retry only an error with `retryable: true`. No failure after a change may have
-started carries it. A write whose outcome is unknown (a timeout, a lost
+started carries it, unless the tool states that the change was certainly not
+applied, as for a refused connection. A write whose outcome is unknown (a timeout, a lost
 connection, an undeclared outcome status) is `uncertain_outcome`: inspect the
 target before running it again.
 

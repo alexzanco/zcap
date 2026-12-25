@@ -20,6 +20,7 @@ from zcap import (
     __version__,
     check_binary,
     check_importable,
+    fit_page,
     read_result,
     register_google_onboarding,
 )
@@ -33,6 +34,7 @@ EXPECTED_PUBLIC_API = {
     "ConfigError",
     "UncertainOutcome",
     "read_result",
+    "fit_page",
     "ExecutionContext",
     "OnboardingMode",
     "InvocationResult",
@@ -59,6 +61,7 @@ def test_authoring_api_imports_from_package_root():
         ConfigError,
         UncertainOutcome,
         read_result,
+        fit_page,
         ExecutionContext,
         OnboardingMode,
         InvocationResult,

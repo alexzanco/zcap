@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import BaseModel, SecretBytes, SecretStr, ValidationError
 
 from zcap import approval, audit, envelope, policy
-from zcap.errors import UncertainOutcome, ZcapError
+from zcap.errors import UncertainOutcome, VendorUnavailable, ZcapError
 
 type JSONValue = (
     None | bool | int | float | str | list["JSONValue"] | dict[str, "JSONValue"]
@@ -439,7 +439,11 @@ class OperationRegistry:
         if operation.requires_confirmation and (
             dry_run
             or not isinstance(confirmation_id, str)
-            or not hmac.compare_digest(confirmation_id, current_confirmation_id or "")
+            or not hmac.compare_digest(
+                # Bytes: compare_digest raises on a str that is not ASCII.
+                confirmation_id.encode("utf-8", "surrogatepass"),
+                (current_confirmation_id or "").encode(),
+            )
         ):
             assert prepared is not None
             status = "dry_run" if dry_run else "confirmation_required"
@@ -592,9 +596,11 @@ class OperationRegistry:
             except Exception:
                 pass
             # The library cannot know how far a change got, so no error raised
-            # while executing one may tell the caller to retry.
+            # while executing one may tell the caller to retry, unless the author
+            # states that nothing was applied.
             if (
                 operation.mutates
+                and not (isinstance(error, VendorUnavailable) and error.not_applied)
                 and isinstance(error, ZcapError)
                 and error.code in envelope.RETRYABLE_CODES
             ):
