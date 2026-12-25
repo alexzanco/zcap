@@ -4,12 +4,44 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project is pre-1.0,
 so minor versions may carry breaking changes; these are marked accordingly.
 
-Versions are per-package. `zcap-python` (the `zcap` library) is at `0.7.0`;
-`zcap-mailctl`, `zcap-calctl`, and `zcap-taskctl` are at `0.4.0`; `zcap-clickupctl`
-and `zcap-wactl` are at `0.2.1`. Entries before 0.6.0 use the old distribution
-names (`zcap`, `mailctl`, ...).
+Versions are per-package. `zcap-python` (the `zcap` library) is at `0.7.1`;
+`zcap-mailctl` is at `0.5.0`, `zcap-calctl` and `zcap-taskctl` at `0.4.1`, and
+`zcap-clickupctl` and `zcap-wactl` at `0.2.2`. Entries before 0.6.0 use the old
+distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
+
+## zcap-python 0.7.1 / zcap-mailctl 0.5.0 / zcap-calctl 0.4.1 / zcap-taskctl 0.4.1 / zcap-clickupctl 0.2.2 / zcap-wactl 0.2.2 — not yet released
+
+### Security
+- zcap-python: a dry run of an unconfirmed mutation no longer echoes its raw
+  arguments, which included the hidden OAuth redirect on
+  `accounts authorize-exchange`. `planned` is now the operation's audit
+  projection, or only the field names when it declares none. Hidden-input fields
+  are redacted, and such commands no longer have a `--dry-run` example.
+- zcap-mailctl (breaking): a `mailto` unsubscribe target may name one recipient
+  and set only a one-line subject (200 characters) and a body (1000). `+` is now
+  literal, as RFC 6068 requires. The preview shows recipient, subject and body.
+- zcap-mailctl (breaking): one-click unsubscribe refuses hosts that are not
+  publicly routable, also after a redirect, connects to the checked address and
+  ignores proxy variables. The preview names the host.
+- zcap-mailctl (breaking): the `mail apply` preview lists each unsubscribe
+  destination and binds it into the confirmation. Destinations that do not fit
+  in the preview are not contacted; they are returned in `unsubscribe_deferred`.
+- Upgraded locked `certifi`, `cryptography`, `pyasn1` and `urllib3`.
+
+### Changed
+- zcap-wactl is labelled experimental: WhatsApp's terms restrict automated access
+  and the account can be banned.
+- All packages ship their LICENSE file; clickupctl and wactl have full metadata.
+  Every tool requires `zcap-python>=0.7.1,<1`, and `zcap new` generates the same
+  license setup.
+- Each `SETUP.md` starts with the PyPI install; mailctl, clickupctl and wactl
+  document what personal data they keep.
+
+### Added
+- `SECURITY.md`, `CONTRIBUTING.md`, a bug template, Dependabot, and a pip-audit
+  step in CI. GitHub Actions are pinned to commit SHAs.
 
 ## zcap-python 0.7.0 / zcap-clickupctl 0.2.1 / zcap-wactl 0.2.1 — 2026-12-21
 
