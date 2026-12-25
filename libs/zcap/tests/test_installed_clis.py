@@ -371,15 +371,7 @@ else:
         for path in tmp_path.rglob("*")
         if path.is_file() and refresh_token.encode() in path.read_bytes()
     }
+    # Verification uses a throwaway directory, so only the configuration keeps it.
     allowed = {config_path}
-    if executable in {"calctl", "taskctl"}:
-        allowed.add(
-            tmp_path
-            / "state"
-            / executable
-            / "gws-accounts"
-            / "secondary"
-            / "credentials.json"
-        )
     assert secret_files == allowed
     assert all(path.stat().st_mode & 0o777 == 0o600 for path in secret_files)

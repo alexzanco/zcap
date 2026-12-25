@@ -13,6 +13,10 @@ including persistent browser sessions and create ledgers, are private (`0700`).
 Back up configuration and state deliberately as credentials: restore only into an
 intended private root, and do not place either in shared archives or chat.
 
+Google accounts come only from the selected configuration. `gws` settings in the
+environment (`GOOGLE_WORKSPACE_CLI_*`, `GOOGLE_APPLICATION_CREDENTIALS`) or in a
+`.env` file are not passed on.
+
 ## Trusted selection in one root
 
 A trusted operator may keep several named configurations under one XDG root and
@@ -135,5 +139,6 @@ Custom setup flows must ask for and validate a configuration name before collect
 account-specific values. Pass that name through loads, writes, dependencies,
 operations, doctor checks, QR/temporary artifacts, and next-step text. Every
 account-keyed state path must include configuration and account beneath a contained
-private capability state directory. Never treat configuration selection as a
-security boundary.
+private capability state directory; a path keyed by a digest of the account's
+credentials, as the `gws` directories are, also meets this. Never treat
+configuration selection as a security boundary.
