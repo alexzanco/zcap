@@ -15,8 +15,7 @@ no protection against a wrong delete. These tools are built to avoid that:
   models, not raw vendor payloads.
 - **Deterministic.** Pass `--json` and every command prints one JSON envelope
   (`zcap.v3`) with `ok`, `operation`, `result` and `warnings`. Without `--json`
-  you get plain text. Exit codes are fixed (2 invalid input, 3 not found,
-  4 confirmation required, 7 vendor unavailable, 9 vendor error).
+  you get plain text. [Exit codes](docs/cli-contract.md#exit-codes) are fixed.
 - **Safe.** Consequential operations are two-step. The first call, or `--dry-run`,
   returns a preview and a `confirmation_id`. The command runs only when you repeat
   it with `--confirmation-id`. Changing any argument invalidates the id.
@@ -98,8 +97,9 @@ uv run democtl agent-context --json
 Inside this workspace the new tool lands in `capabilities/democtl`. Elsewhere it
 is created in the current directory. The guide to the declarative API, config,
 audit and tests is [docs/AUTHORING.md](docs/AUTHORING.md). The design is in
-[docs/architecture.md](docs/architecture.md) and the CLI rules are in
-[docs/cli-contract.md](docs/cli-contract.md).
+[docs/architecture.md](docs/architecture.md), the CLI rules are in
+[docs/cli-contract.md](docs/cli-contract.md) and the Python names you may import
+are in [docs/PUBLIC-API.md](docs/PUBLIC-API.md).
 
 ## Requirements
 

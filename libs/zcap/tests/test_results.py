@@ -134,6 +134,34 @@ def test_non_finite_numbers_are_refused(number) -> None:
     json.dumps(response.envelope, allow_nan=False)
 
 
+@pytest.mark.parametrize(
+    "value, field",
+    [
+        ({"score": float("nan")}, "result.score"),
+        ({"items": [{"a": 1.0}, {"a": float("inf")}]}, "result.items[1].a"),
+        # A key that could be personal data is not repeated in the message.
+        ({"by": {"person@example.test": float("nan")}}, "result.by.*"),
+    ],
+)
+def test_the_error_names_the_non_finite_field(value, field) -> None:
+    response = _runtime(value).invoke(OperationRequest("things.list"))
+
+    message = response.envelope["error"]["message"]
+    assert message == f"internal error: {field} is not a finite number"
+
+
+def test_a_finished_change_names_the_non_finite_field() -> None:
+    response = _runtime({"score": float("nan")}, mutates=True).invoke(
+        OperationRequest("things.list")
+    )
+
+    assert response.exit_code == 0
+    assert response.envelope["warnings"] == [
+        "the change was made but its result could not be encoded "
+        "(result.score is not a finite number); do not run it again"
+    ]
+
+
 def _size(payload) -> int:
     return len(json.dumps(payload, separators=(",", ":"))) + 1
 

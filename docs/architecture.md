@@ -3,9 +3,9 @@
 This repository packages standalone, agent-agnostic capability CLIs. A capability
 is one cohesive operational surface: normally a business domain, or a curated
 external system that owns its accounts, policy, audit, bounded models, and error
-translation. For domain language see `CONTEXT.md`; superseded explorations remain
-under `docs/superseded/`.
-To build one, follow [Authoring a capability](AUTHORING.md).
+translation. For domain language see [CONTEXT.md](../CONTEXT.md). To build one,
+follow [Authoring a capability](AUTHORING.md). The rules a caller can rely on are
+in the [CLI contract](cli-contract.md) and the [Python public API](PUBLIC-API.md).
 
 ## Three layers
 
@@ -18,6 +18,51 @@ Vendor tool/API  a private dependency, never the public interface
 
 A skill is never a security boundary and never handles OAuth client material.
 Every external or capability-owned mutation passes through the capability CLI.
+
+## Library modules
+
+The modules are in [`libs/zcap/src/zcap`](../libs/zcap/src/zcap).
+
+| Module | What it does |
+| --- | --- |
+| `capability`, `declare`, `schema` | Turn decorated handlers into commands and operations |
+| `commands`, `vocabulary` | Command declarations and the rules for verbs and flags |
+| `cli`, `delivery` | Parser, help, process output and `--deliver` |
+| `invocation`, `builtins` | Normalize a request; `agent-context`, `config` and `doctor` |
+| `runtime`, `operation` | Load the configuration; validate, confirm, run and audit |
+| `envelope`, `errors` | The `zcap.v3` envelope, exit codes and spill files |
+| `config`, `audit` | Private configuration files and the audit database |
+| `agent_context`, `testing` | The machine-readable description and its snapshot test |
+| `doctor`, `setup` | Local dependency checks and interactive setup |
+| `tools`, `catalog`, `scaffold` | The `zcap` command: `list`, `install`, `uninstall`, `new` |
+| `vendors` | Google OAuth, Google onboarding and the `gws` runner |
+
+## Request lifecycle
+
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant CLI as CapabilityCli
+    participant Runtime as CapabilityRuntime
+    participant Registry as OperationRegistry
+    participant Audit
+    Caller->>CLI: command and flags
+    CLI->>Runtime: OperationRequest
+    Runtime->>Runtime: load the configuration
+    Runtime->>Registry: invoke
+    Registry->>Registry: validate the arguments
+    alt confirmed mutation without a matching ID
+        Registry->>Audit: confirmation_required or dry_run
+        Registry-->>Caller: preview and confirmation_id
+    else
+        Registry->>Audit: started (mutations)
+        Registry->>Registry: dispatch
+        Registry->>Audit: terminal status (mutations)
+        Registry-->>Runtime: response
+        Runtime->>Runtime: bound the envelope, spill if too large
+        Runtime-->>Caller: envelope and exit code
+    end
+```
 
 ## Shared runtime
 
@@ -35,8 +80,10 @@ delegates execution to that facade; embedding transports use the same seam.
 `0o600`; `write_config` serializes first, writes and fsyncs a unique private sibling,
 then atomically replaces the selected YAML file. State directories are `0o700`.
 
-The `zcap.v3` envelope and stable exit mapping bound complete output to 4096 inline
-bytes. Larger results spill to digest-named `0o600` files. `doctor` uses the same
+Every `zcap.v3` envelope is at most 4096 bytes inline. Larger results spill to
+digest-named `0o600` files, and the envelope says `spilled: true`. The
+[CLI contract](cli-contract.md) has the rules and the
+[exit codes](cli-contract.md#exit-codes). `doctor` uses the same
 finalization behavior and returns the vendor-unavailable exit when an offline
 dependency check fails; it does not perform live authentication.
 
@@ -93,6 +140,20 @@ writes the selected capability configuration. Normal output contains only the
 authorization URL during begin, or verified identity and configuration status after
 exchange. Client secrets, authorization responses, refresh tokens, credential YAML,
 and full credential models do not enter normal envelopes, audit detail, or skills.
+
+The shared `gws` runner keeps vendor state per account, in
+`gws-accounts/<account>/<hash of OAuth client and refresh token>`, so a cached
+access token never serves other credentials. A directory unused for an hour is
+deleted on a later call. `GOOGLE_WORKSPACE_CLI_*`,
+`GOOGLE_APPLICATION_CREDENTIALS` and `.env` files do not reach `gws`. Onboarding
+checks new credentials in a temporary directory.
+
+## Capability packages
+
+Each tool is in `capabilities/<name>/`. `src/<name>/capability.py` declares the
+`Capability` and is the entry point. `config.py` holds the configuration model,
+and the other modules hold the domain logic. The package also ships `SETUP.md`,
+an example configuration, a skill and an `agent-context` snapshot.
 
 ## Capability-specific boundaries
 
@@ -157,7 +218,7 @@ domain operations. `Capability.describe()` and `Capability.invoke()` are the
 embedding surface; the capability CLI is one thin projection of that surface.
 The capability CLI is a process projection and does not dispatch or normalize
 operations itself.
-All three capabilities author that surface through the `Capability` facade, which
+Every capability authors that surface through the `Capability` facade, which
 collects decorators and owns runtime and CLI wiring in one authoring object.
 Scalar handler parameters synthesize strict Pydantic argument
 models; configuration summaries recursively redact secret-shaped keys, all-default
@@ -169,7 +230,7 @@ operation. It drives declared operations through `Capability.invoke()` and is
 advertised to agents only by the top-level `setup` pointer, which tells them to
 ask a human operator to run it in a terminal.
 Each capability commits a derived `agent-context` snapshot as its public contract.
-Schema v3 returns a compact discovery index by default, command detail on demand,
+Schema v4 returns a compact discovery index by default, command detail on demand,
 and full detail for snapshots. Detailed records project bounded Pydantic validation
 and result schemas, repeatable flags, canonical `input_name` mappings for renamed flags, and the exact
 read/immediate/confirmed mutation lifecycle without hand-maintained constraint

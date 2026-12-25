@@ -11,6 +11,25 @@ distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
+### Added
+- zcap-python: The public Python API is listed in `docs/PUBLIC-API.md`, with what
+  stays stable in 1.x. The public modules declare `__all__`, so `from module import *`
+  now takes only the listed names.
+- zcap-python: One exit-code table and the stable parts of the CLI contract are in
+  `docs/cli-contract.md`.
+
+### Changed
+- zcap-python: When a result holds NaN or Infinity, the error or warning names the
+  field.
+
+### Fixed
+- zcap-python: A project made by `zcap new` passes its own `ruff check` with ruff
+  0.15 and 0.17.
+
+### Documentation
+- The architecture walkthroughs are merged into `docs/architecture.md`. An outdated
+  validation report is removed. A test checks relative links and anchors.
+
 ## zcap-python 0.8.0 / zcap-mailctl 0.7.0 / zcap-calctl 0.6.0 / zcap-taskctl 0.6.0 / zcap-clickupctl 0.4.0 / zcap-wactl 0.4.0 — 2026-12-25
 
 The tools now require `zcap-python>=0.8,<0.9`.

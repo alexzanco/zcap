@@ -25,5 +25,14 @@ ${uv_sources}
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+# Generated lines contain the capability name, so a long name passes 88 columns.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+# Named, so imports sort the same whichever folder ruff is run from.
+known-first-party = ["${package}"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
