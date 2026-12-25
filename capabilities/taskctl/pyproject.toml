@@ -7,7 +7,7 @@ packages = ["src/taskctl"]
 
 [project]
 name = "zcap-taskctl"
-version = "0.5.0"
+version = "0.6.0"
 description = "Audited, confirmation-bound Google Tasks capability CLI"
 readme = "SETUP.md"
 license = "MIT"
