@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
+from pydantic_core import to_jsonable_python
+
 from zcap.commands import Command
 from zcap.envelope import STANDARD_EXIT_CODES
 
@@ -34,7 +36,10 @@ def _command_detail(declaration: Command) -> dict[str, Any]:
                 "name": item.name,
                 "type": item.value_type,
                 "required": item.required,
-                "default": item.default,
+                "default": to_jsonable_python(
+                    item.default, fallback=str, inf_nan_mode="strings"
+                ),
+                **({"negated_by": item.negation} if item.negatable else {}),
                 **(
                     {"input_name": item.destination}
                     if item.destination

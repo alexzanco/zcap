@@ -26,6 +26,8 @@ class Option:
     multiple: bool = False
     argument_name: str | None = None
     constraints: Mapping[str, Any] | None = None
+    # The argument model makes a new default for every call.
+    default_factory: bool = field(default=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.name.startswith("--"):
@@ -34,6 +36,15 @@ class Option:
     @property
     def destination(self) -> str:
         return (self.argument_name or self.name.removeprefix("--")).replace("-", "_")
+
+    @property
+    def negatable(self) -> bool:
+        """A boolean that needs ``--no-...`` so that a caller can say false."""
+        return self.value_type == "boolean" and (self.required or self.default is True)
+
+    @property
+    def negation(self) -> str:
+        return f"--no-{self.name.removeprefix('--')}"
 
     @property
     def parser_type(self):
@@ -98,6 +109,7 @@ class Command:
     def pages(self) -> bool:
         """Does ``--all`` work: a paged read with a cursor and no flag of that name?"""
         names = {item.name for item in self.options}
+        names |= {f"--{item.destination}" for item in self.options}
         return (
             self.paginated
             and self.mode == "read"

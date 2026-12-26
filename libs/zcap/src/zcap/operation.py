@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -176,6 +177,15 @@ def _configuration_digest(configuration: BaseModel) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _stable_arguments(args: BaseModel) -> dict[str, Any]:
+    """Dump the arguments so that every process writes them the same way."""
+    dumped = args.model_dump(mode="json")
+    for name, value in args:
+        if isinstance(value, set | frozenset) and name in dumped:
+            dumped[name] = sorted(dumped[name], key=repr)
+    return dumped
+
+
 def _confirmation_id(
     *,
     capability: str,
@@ -191,7 +201,7 @@ def _confirmation_id(
         "capability": capability,
         "config_name": config_name,
         "operation": operation,
-        "arguments": args.model_dump(mode="json"),
+        "arguments": _stable_arguments(args),
         "preview": preview,
         "fingerprint": fingerprint,
         "configuration_digest": configuration_digest,
@@ -458,7 +468,7 @@ class OperationRegistry:
                 expected = item.get("ctx", {}).get("expected")
                 if item.get("type") == "literal_error" and isinstance(expected, str):
                     valid_values.extend(
-                        part.strip().strip("'") for part in expected.split("or")
+                        part.strip("'") for part in re.split(r", | or ", expected)
                     )
             raise ZcapError(
                 f"invalid arguments for {name}: {fields}",
@@ -651,16 +661,29 @@ class OperationRegistry:
             )
 
         try:
-            if prepared is not None:
-                outcome = prepared.execute(ExecutionContext(invocation_id, checkpoint))
-            else:
-                assert operation._dispatch is not None
-                dispatched = operation._dispatch(args)
-                outcome = (
-                    dispatched
-                    if isinstance(dispatched, OperationOutcome)
-                    else OperationOutcome(dispatched)
-                )
+            try:
+                if prepared is not None:
+                    outcome = prepared.execute(
+                        ExecutionContext(invocation_id, checkpoint)
+                    )
+                else:
+                    assert operation._dispatch is not None
+                    dispatched = operation._dispatch(args)
+                    outcome = (
+                        dispatched
+                        if isinstance(dispatched, OperationOutcome)
+                        else OperationOutcome(dispatched)
+                    )
+            except SystemExit as error:
+                # An exit must not end the process without an answer.
+                if not operation.mutates:
+                    raise ZcapError(
+                        "the handler called sys.exit", code="internal_error"
+                    ) from error
+                raise UncertainOutcome(
+                    "the handler called sys.exit; the change may have been applied",
+                    suggestion="check the target before running the command again",
+                ) from error
         except Exception as error:
             try:
                 self._record(

@@ -17,6 +17,9 @@ build a capability is in [Authoring a capability](AUTHORING.md).
 
 Not stable, and free to change in any release:
 
+- the experimental parts of public classes: `OperationRequest.batch`,
+  `Command.batchable`, `Command.pages`, `CapabilityCli.execute` and
+  `CapabilityCli.confirm_ids`;
 - modules under [Internal modules](#internal-modules);
 - names that are not on this page, and anything that starts with `_`;
 - the text of error messages, warnings and setup prompts;

@@ -187,6 +187,7 @@ class Capability(CapabilityDeclaration):
 
     def cli(self) -> CapabilityCli:
         if self._cli is None:
+            self._check_dependencies()
             self._cli = CapabilityCli(
                 capability=self.capability,
                 invoke=self.invoke,

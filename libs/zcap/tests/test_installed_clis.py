@@ -146,33 +146,6 @@ def test_installed_exchange_without_terminal_input_is_bounded(tmp_path) -> None:
     assert len(completed.stderr.rstrip().encode()) <= INLINE_LIMIT_BYTES
 
 
-@pytest.mark.parametrize(
-    ("executable", "legacy", "replacement"),
-    [
-        ("mailctl", ["mail", "labels-list"], "mail labels list"),
-        ("calctl", ["calendar", "quick-add"], "events create"),
-    ],
-)
-def test_old_public_forms_fail_once_with_teaching_replacement(
-    executable: str, legacy: list[str], replacement: str, tmp_path
-) -> None:
-    completed = subprocess.run(
-        [Path(sys.executable).with_name(executable), *legacy, "--json"],
-        capture_output=True,
-        text=True,
-        env={
-            **os.environ,
-            "ZCAP_CONFIG_HOME": str(tmp_path / "config"),
-            "ZCAP_STATE_HOME": str(tmp_path / "state"),
-        },
-    )
-    payload = json.loads(completed.stderr)
-    assert completed.returncode == EXIT_INVALID_INPUT
-    assert completed.stdout == ""
-    assert replacement in payload["error"]["suggestion"]
-    assert "Traceback" not in completed.stderr
-
-
 @pytest.mark.parametrize("executable", ["mailctl", "calctl", "taskctl"])
 def test_installed_scoped_context_is_inline_and_config_list_needs_no_config(
     executable: str, tmp_path

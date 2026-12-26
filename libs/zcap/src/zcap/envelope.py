@@ -48,7 +48,9 @@ RESERVED_EXIT_CODES = frozenset(
 )
 
 INLINE_LIMIT_BYTES = 4096
-_AUTOMATIC_SPILL = re.compile(r"^[A-Za-z0-9._-]+-[0-9a-f]{12}\.json$")
+_AUTOMATIC_SPILL = re.compile(
+    r"^[A-Za-z0-9._-]+(-[0-9a-f]{12}\.json|-all-[0-9a-f]{16}\.jsonl)$"
+)
 # Automatic spills are pruned by age only, so a receipt never disappears because a
 # batch produced many of them. Never shorter than one day.
 _SPILL_RETENTION_SECONDS = 7 * 24 * 3600
@@ -191,7 +193,7 @@ def _spill(
             stream.write(encoded)
     finally:
         os.close(descriptor)
-    _prune_automatic_spills(spill_dir)
+    prune_automatic_spills(spill_dir)
     receipt: dict[str, Any] = {
         "path": str(path),
         "hash": digest,
@@ -212,7 +214,7 @@ def _spill(
     return receipt
 
 
-def _prune_automatic_spills(spill_dir: Path) -> None:
+def prune_automatic_spills(spill_dir: Path) -> None:
     """Best-effort retention for framework-owned automatic result files."""
     oldest_kept = time.time() - _SPILL_RETENTION_SECONDS
     try:
@@ -251,6 +253,8 @@ _PAGE_HINT = "repeat with --cursor NEXT_CURSOR"
 
 # While `--all` collects every page, a page may be as large as the tool makes it.
 whole_pages: ContextVar[bool] = ContextVar("zcap_whole_pages", default=False)
+# Where ``fit_page`` put the rows of the page it made last.
+page_rows_key: ContextVar[str | None] = ContextVar("zcap_page_rows_key", default=None)
 
 
 def fit_page(
@@ -271,6 +275,7 @@ def fit_page(
     final form. One row is always kept, so that paging advances; if that row
     alone is too large, the result spills as usual.
     """
+    page_rows_key.set(key)
     extra = dict(extra or {})
     own = {"total", "truncated", "next_cursor", "hint"}
     if key in own or (own | {key}) & extra.keys():

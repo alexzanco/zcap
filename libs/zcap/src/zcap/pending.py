@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from zcap import batch, config
+from zcap import batch, config, envelope
 from zcap.commands import Command
 from zcap.errors import ZcapError
 from zcap.runtime import InvocationResult, OperationRequest
@@ -130,8 +130,11 @@ def finish(claimed: Path, request: OperationRequest, result: InvocationResult) -
         response.get("status") == "partial"
         or (not response.get("ok") and code != "confirmation_required")
     )
-    if code in _AGAIN or unfinished:
-        os.rename(claimed, claimed.with_suffix(".json"))
-        return True
-    claimed.write_text("{}", encoding="utf-8")
+    try:
+        if code in _AGAIN or unfinished:
+            os.rename(claimed, claimed.with_suffix(".json"))
+            return True
+        claimed.write_text("{}", encoding="utf-8")
+    except OSError as error:  # the change may have run: its report matters more
+        envelope.debug_traceback(error)
     return False

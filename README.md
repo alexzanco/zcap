@@ -1,5 +1,8 @@
 # zcap
 
+Turn any API or program into a simple command your agents understand, and approve what
+they change, one item or a hundred.
+
 Command-line tools for everyday services (calendar, mail, tasks, ClickUp,
 WhatsApp) that an AI agent can call safely and a human can read.
 
@@ -25,6 +28,9 @@ no protection against a wrong delete. These tools are built to avoid that:
 - **Discoverable.** `<tool> --help` is one page with every command, its flags and
   the confirmation rule, so an agent needs no extra prompt text. `<tool>
   agent-context --json` has the same for programs, with schemas.
+
+New and still experimental, so they can change in any release: the short `confirm`,
+`--batch`, `--all`, `zcap guide`, the rules file with phone approval, and MCP.
 
 Any agent that can run a subprocess can use these tools. Nothing needs an SDK.
 For agents without a shell, `<tool> mcp` serves the same tool through
@@ -117,8 +123,9 @@ are in [docs/PUBLIC-API.md](docs/PUBLIC-API.md).
 
 ## Status
 
-Pre-1.0. APIs and the CLI contract (`zcap-cli.v1`) may change between minor
-versions; [CHANGELOG.md](CHANGELOG.md) marks breaking changes. The names `zcap`
+From 1.0, the [Python API](docs/PUBLIC-API.md) and the
+[CLI contract](docs/cli-contract.md#stability-in-1x) stay compatible in every 1.x
+release, except for what is marked experimental. The names `zcap`
 and `calctl` on PyPI belong to unrelated projects, so the distributions are
 `zcap-python` and `zcap-<tool>`; the commands keep their short names. Never
 install bare `zcap` or `calctl` from PyPI.

@@ -35,11 +35,14 @@ cannot choose another one.
 ## What the agent gets
 
 - One MCP tool per command, named by its words joined with `_`: `mail_fetch`,
-  `mail_labels_list`.
+  `mail_labels_list`. The server does not start if a name is longer than 64
+  characters.
 - Its inputs are the flags, without `--` and with `_` for `-`. A repeatable flag is
   an array. A JSON flag takes the value itself, not a file name.
 - `all` on paged lists, `items` for [batches](cli-contract.md#batches) and
   `dry_run` on changes.
+- The values of a call are checked strictly: a number is not text. The values inside
+  `items` are read like the lines of a batch file, so `"5"` is accepted for a number.
 - One JSON text per call. It holds `result`, or `error` with `isError` set.
   `warnings` and `status` appear only when they say something.
 

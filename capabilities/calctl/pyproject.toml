@@ -2,6 +2,10 @@
 requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
+# The tests need the whole repository.
+[tool.hatch.build.targets.sdist]
+exclude = ["/tests"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/calctl"]
 
@@ -19,6 +23,7 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
     "pydantic",

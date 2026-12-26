@@ -62,8 +62,13 @@ def cli_problem(name: str, bin_dir: Path) -> str | None:
         added = {"--all", "--batch"}
         if not command["traits"]["requires_confirmation"]:
             added.add("--confirmation-id")
+        # The library also says how to write false for a boolean that needs it.
         command["flags"] = sorted(
-            (flag for flag in command["flags"] if flag["name"] not in added),
+            (
+                {key: value for key, value in flag.items() if key != "negated_by"}
+                for flag in command["flags"]
+                if flag["name"] not in added
+            ),
             key=lambda flag: flag["name"],
         )
     context["commands"].sort(key=lambda command: command["path"])

@@ -83,7 +83,16 @@ def test_the_page_says_only_what_the_tool_has() -> None:
 
 
 def test_errors_on_stdout_are_described_as_such() -> None:
-    assert "on stdout" in _help(_tool(errors_to_stdout=True))
+    assert "with error (on stdout)." in _help(_tool(errors_to_stdout=True))
+
+
+def test_the_page_says_where_a_preview_and_an_error_go() -> None:
+    tool = _tool()
+    assert "(on stderr; previews on stdout)" in _help(tool)
+    preview = tool.cli().invoke(["items", "delete", "--id", "1"])
+    assert "confirmation_required" in preview.stdout and not preview.stderr
+    wrong = tool.cli().invoke(["items", "delete", "--id", "x"])
+    assert "invalid" in wrong.stderr and not wrong.stdout
 
 
 def test_a_group_page_shows_only_its_commands() -> None:
@@ -164,6 +173,7 @@ def test_the_guide_has_every_command_and_the_common_rules_once() -> None:
     page = _help(_tool())
     other = page.replace("democtl", "otherctl").replace("Demo items.", "Other items.")
     text = guide.render({"democtl": page, "otherctl": other})
+    assert text.startswith("Each command below is a program of its own.")
     for name in ("democtl", "otherctl"):
         assert f"{name} items delete --id INT...  (confirm)" in text
     assert text.count("shows a preview") == 1

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 CANONICAL_LEAVES = {
     "get",
     "list",
@@ -12,6 +14,10 @@ CANONICAL_LEAVES = {
     "doctor",
     "agent-context",
 }
+# What every MCP client accepts in a tool or property name.
+_NAME = re.compile(r"[A-Za-z0-9_-]+")
+
+
 BANNED_TOKENS = {
     "info",
     "ls",
@@ -36,6 +42,12 @@ def validate_command(command: object) -> None:
     names = [item.name for item in options]
     if not path or any(not token or token in BANNED_TOKENS for token in path):
         raise ValueError(f"invalid or banned command path: {path!r}")
+    for word in (*path, *(name.removeprefix("--") for name in names)):
+        if not _NAME.fullmatch(word):
+            raise ValueError(
+                f"{word!r}: command words and argument names may hold only ASCII "
+                "letters, digits, '_' and '-'"
+            )
     if path[0] in RESERVED_COMMAND_WORDS:
         raise ValueError(f"the command word {path[0]!r} is reserved by the framework")
     reason = getattr(command, "noncanonical_reason")

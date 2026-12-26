@@ -565,7 +565,7 @@ def test_rules_ask(tool) -> None:
         ("items_create", {"name": 5}),
         ("items_create", {"name": None}),
         ("items_create", {"name": "a", "size": "2"}),
-        ("items_create", {"name": "a", "size": 2.0}),
+        ("items_create", {"name": "a", "size": 2.5}),
         ("items_create", {"name": "a", "size": True}),
         ("items_create", {"name": "a", "size": 10}),
         ("items_create", {"name": "a", "ratio": "1"}),

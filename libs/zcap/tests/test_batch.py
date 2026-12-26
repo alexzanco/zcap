@@ -178,7 +178,7 @@ def test_an_operation_without_confirmation_is_confirmed_as_a_batch(
     assert tool(tmp_path, lines, *argv)["error"]["confirmation_id"] != identity
 
 
-def test_a_secret_argument_cannot_come_from_a_file(tmp_path) -> None:
+def test_a_secret_argument_cannot_come_from_a_file() -> None:
     tool = Capability("secretctl", config=Config)
 
     @tool.mutation
@@ -186,11 +186,9 @@ def test_a_secret_argument_cannot_come_from_a_file(tmp_path) -> None:
         """Create one item."""
         return {"name": name}
 
-    file = tmp_path / "b.jsonl"
-    file.write_text('{"name": "a", "password": "hunter22"}')
-    done = tool.cli().invoke(["items", "create", "--batch", str(file)])
-    assert "unknown key 'password'" in done.stderr
-    assert "hunter22" not in done.stderr
+    # A secret is never a flag, so without a factory there is no such tool.
+    with pytest.raises(TypeError, match="no dependency factory.*SecretStr"):
+        tool.cli()
 
 
 def test_the_flag_alone_is_refused_without_a_batch(tool) -> None:

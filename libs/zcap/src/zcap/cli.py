@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import os
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
@@ -19,8 +21,39 @@ from zcap.runtime import InvocationResult, OperationRequest, finalized_result
 
 # Set by the framework, so never passed to a handler as one of its arguments.
 SHARED_ARGUMENTS = frozenset(
-    {"json", "deliver", "config", "dry_run", "confirmation_id", "all"}
+    {"json", "deliver", "config", "dry_run", "confirmation_id"}
 )
+
+
+def _literal(text: str | None) -> str | None:
+    """Help text for argparse, which reads ``%`` as the start of a format."""
+    return None if text is None else text.replace("%", "%%")
+
+
+@contextmanager
+def _stdout_to_stderr() -> Iterator[None]:
+    """Keep what a handler or its child process prints away from the JSON."""
+    own = sys.stdout
+    try:
+        own.flush()
+        saved = os.dup(1)
+        os.dup2(2, 1)
+    except (OSError, ValueError, AttributeError):  # a stream is closed
+        saved = None
+    sys.stdout = sys.stderr
+    try:
+        yield
+    finally:
+        sys.stdout = own
+        if saved is not None:
+            # Buffered text must leave while descriptor 1 is still stderr.
+            for stream in (own, sys.__stdout__):
+                try:
+                    stream.flush()
+                except (OSError, ValueError, AttributeError):
+                    pass
+            os.dup2(saved, 1)
+            os.close(saved)
 
 
 class _ParseError(ConfigError):
@@ -80,8 +113,14 @@ class CapabilityCli:
 
     @staticmethod
     def _kwargs(option: Option, *, suppress_default: bool = False) -> dict[str, object]:
-        kwargs: dict[str, object] = {"help": option.description}
-        if option.value_type == "boolean":
+        kwargs: dict[str, object] = {"help": _literal(option.description)}
+        if option.negatable:
+            kwargs["action"] = argparse.BooleanOptionalAction
+            kwargs["required"] = option.required
+            kwargs["default"] = (
+                argparse.SUPPRESS if suppress_default else option.default
+            )
+        elif option.value_type == "boolean":
             kwargs["action"] = "store_true"
             if suppress_default:
                 kwargs["default"] = argparse.SUPPRESS
@@ -124,9 +163,11 @@ class CapabilityCli:
                 kwargs["action"] = "append"
                 note = "repeat the flag for several values"
                 kwargs["help"] = (
-                    f"{option.description} ({note})" if option.description else note
+                    f"{_literal(option.description)} ({note})"
+                    if option.description
+                    else note
                 )
-        if option.choices and not any("<path>" in choice for choice in option.choices):
+        if option.choices and "file:<path>" not in option.choices:
             kwargs["choices"] = option.choices
         return kwargs
 
@@ -175,7 +216,7 @@ class CapabilityCli:
                     continue
                 leaf_parser = nodes[parent].add_parser(
                     token,
-                    help=command.description
+                    help=_literal(command.description)
                     if index == len(command.path) - 1
                     else None,
                 )
@@ -370,8 +411,8 @@ class CapabilityCli:
                     command, request, result, identity if freed else None, phrase
                 )
             outcomes.append((identity, result))
-            code = (result.envelope.get("error") or {}).get("code")
-            if result.exit_code != envelope.EXIT_OK and code != "approval_pending":
+            full = result.envelope
+            if not full.get("ok") or full.get("status") not in (None, "ok"):
                 break  # a later change may depend on this one
         if len(identities) == 1:
             return outcomes[0][1]
@@ -393,7 +434,8 @@ class CapabilityCli:
             else:
                 row["error"] = full.get("error")
             rows.append(row)
-        failed = [result for _, result in outcomes if result.exit_code]
+        # Not the exit code: a tool can declare one for an outcome that is no error.
+        failed = [result for _, result in outcomes if not result.envelope.get("ok")]
         done = len(outcomes) - len(failed)
         summary: dict[str, Any] = {"done": done, "results": rows}
         if len(outcomes) < len(identities):
@@ -414,6 +456,11 @@ class CapabilityCli:
         response = envelope.ok("confirm", summary, warnings=warnings[:3])
         complete = done == len(identities) and all("status" not in r for r in rows)
         response["status"] = "ok" if complete else "partial"
+        for _, result in outcomes:
+            if "invocation_id" in result.envelope:
+                # Something ran, so a result that cannot be written is no failure.
+                response["invocation_id"] = result.envelope["invocation_id"]
+                break
         return finalized_result(self.capability, "confirm", response, envelope.EXIT_OK)
 
     def execute(
@@ -449,6 +496,11 @@ class CapabilityCli:
                     if token in {"--help", "-h"}
                 )
                 path = tuple(arguments[:help_index])
+                flag = next(
+                    (i for i, word in enumerate(path) if word.startswith("-")), None
+                )
+                if flag and path[:flag] in self._by_path:  # --help after flags
+                    path = path[:flag]
                 help_parser = self._help_parsers.get(path)
                 if help_parser is None:
                     raise _ParseError(
@@ -539,15 +591,7 @@ class CapabilityCli:
             }:
                 return ProcessResult(result.exit_code, stdout=encoded)
             return ProcessResult(result.exit_code, stderr=encoded)
-        except ZcapError as caught:
-            error: ZcapError = caught
-            legacy = self._legacy_replacement(arguments)
-            if legacy is not None:
-                error = ConfigError(
-                    f"legacy command or flag is not supported; use {legacy}",
-                    suggestion=f"replace it with {legacy}",
-                    help_command=f"{self.capability} {legacy} --help",
-                )
+        except ZcapError as error:
             return self._error_result(
                 getattr(locals().get("command"), "operation", self.capability), error
             )
@@ -560,32 +604,6 @@ class CapabilityCli:
                 )
                 + "\n",
             )
-
-    def _legacy_replacement(self, arguments: Sequence[str]) -> str | None:
-        joined = " ".join(arguments[:2])
-        replacements = {
-            "mail labels-list": "mail labels list",
-            "mail labels-ensure": "mail labels create",
-            "mail gws-read": "mail messages get",
-            "calendar calendars-list": "calendars list",
-            "calendar events-list": "events list",
-            "calendar agenda": "events agenda",
-            "calendar freebusy": "availability get",
-            "calendar create": "events create",
-            "calendar update": "events update",
-            "calendar delete": "events delete",
-            "calendar quick-add": "events create --request-id REQUEST_ID",
-        }
-        if joined in replacements:
-            return replacements[joined]
-        if "--max" in arguments or "--max-results" in arguments:
-            index = min(
-                arguments.index(flag)
-                for flag in ("--max", "--max-results")
-                if flag in arguments
-            )
-            return " ".join([*arguments[:index], "--limit"])
-        return None
 
     def _serve_mcp(self, arguments: Sequence[str]) -> ProcessResult:
         """``<tool> mcp``. Returns only for help, a wrong call or a missing extra."""
@@ -620,7 +638,8 @@ class CapabilityCli:
         if arguments[:1] == ["mcp"]:
             result = self._serve_mcp(arguments[1:])
         else:
-            result = self.invoke(arguments)
+            with _stdout_to_stderr():
+                result = self.invoke(arguments)
         if result.stdout:
             envelope.write(sys.stdout, result.stdout)
         if result.stderr:
