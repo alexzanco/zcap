@@ -457,7 +457,11 @@ class CapabilityCli:
                         help_command=f"{self.capability} --help",
                     )
                 if path in self._by_path:
-                    return ProcessResult(0, stdout=help_parser.format_help())
+                    note = help_page.effect_note(self.capability, self._by_path[path])
+                    text = help_parser.format_help()
+                    return ProcessResult(
+                        0, stdout=f"{text}\n{note}\n" if note else text
+                    )
                 return ProcessResult(
                     0,
                     stdout=help_page.render(

@@ -189,6 +189,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     uninstall.add_argument("name")
     uninstall.add_argument("-y", "--yes", action="store_true", help="assume yes")
+    guide = subparsers.add_parser(
+        "guide",
+        help="One short page about several tools, for an agent's instructions.",
+        description=(
+            "Prints every command of the named tools and the common rules once. Put it "
+            "into the instructions of an agent, so that it needs no --help calls. "
+            "Print it again after an update or a change of the rules file."
+        ),
+    )
+    guide.add_argument("names", nargs="+", metavar="TOOL")
     approval = subparsers.add_parser(
         "approval",
         help="Phone approval through Telegram (experimental).",
@@ -267,6 +277,10 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.operation in ("list", "install", "uninstall"):
         return _run_tools(args)
+    if args.operation == "guide":
+        from zcap import guide
+
+        return guide.main(args.names)
     if args.operation == "approval":
         return _run_approval(args)
     package = args.name.replace("-", "_")

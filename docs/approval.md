@@ -69,6 +69,8 @@ rules:                                                          # first match wi
   | `never` | It is refused. |
 
   Without a rules file, everything behaves like `allow`.
+- `--help` and `agent-context` show what the rules make of each command, so a caller
+  knows whether a preview comes or the change runs at once.
 - With `run`, an identical `--batch` list runs only once in 24 hours, so a repeated
   command cannot do it twice. To run it again on purpose, preview it with `--dry-run`
   and confirm it. A single command has no such protection.

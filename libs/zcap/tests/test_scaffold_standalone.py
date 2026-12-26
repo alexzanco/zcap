@@ -140,6 +140,8 @@ def test_standalone_scaffold_syncs_and_tests_as_independent_consumer(
         check=True,
     )
 
+    built = next(dist.glob("*.whl")).name.split("-")[1]
+
     consumer = tmp_path / "consumer"
     consumer.mkdir()
     monkeypatch.chdir(consumer)
@@ -150,7 +152,8 @@ def test_standalone_scaffold_syncs_and_tests_as_independent_consumer(
     env.pop("UV_PROJECT_ENVIRONMENT", None)
     env.pop("VIRTUAL_ENV", None)
     subprocess.run(
-        ["uv", "sync", "--find-links", str(dist)],
+        # Pinned: otherwise uv prefers the last release on PyPI to a release candidate.
+        ["uv", "add", "--find-links", str(dist), f"zcap-python=={built}"],
         cwd=package,
         env=env,
         check=True,
