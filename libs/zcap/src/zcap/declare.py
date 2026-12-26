@@ -9,14 +9,26 @@ from __future__ import annotations
 
 import inspect
 import types
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterator, Mapping, Sequence, Set
+from dataclasses import dataclass, is_dataclass, replace
 from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_type_hints
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, create_model
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    PlainValidator,
+    SecretBytes,
+    SecretStr,
+    WrapValidator,
+    create_model,
+)
 from pydantic_core import PydanticUndefined
 
 from zcap.audit import is_secret_key
@@ -26,6 +38,10 @@ from zcap.runtime import CapabilityConfiguration, OnboardingMode
 from zcap.schema import field_schemas, model_return_schema
 
 _OBJECT_RETURN = {"type": "object"}
+# Argument names the framework takes for itself.
+_RESERVED_ARGUMENTS = frozenset(
+    {"batch", "config", "confirmation_id", "deliver", "dry_run", "json"}
+)
 
 
 class CliValue:
@@ -86,15 +102,78 @@ def _core_type(annotation: object) -> object:
         return annotation
 
 
+def _markers(annotation: object, metadata: Sequence[Any] = ()) -> Iterator[Any]:
+    """Yield the zcap markers, also those inside ``Annotated`` or ``Optional``."""
+    yield from (item for item in metadata if isinstance(item, CliValue | CliFlag))
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        inner, *extra = get_args(annotation)
+        yield from _markers(inner, extra)
+    elif origin in (Union, types.UnionType):
+        for member in get_args(annotation):
+            yield from _markers(member)
+
+
+def _has_flag_form(annotation: object) -> bool:
+    """Can one piece of text become a value of this type?"""
+    core = _core_type(annotation)
+    origin = get_origin(core) or core
+    if origin in (Union, types.UnionType):
+        return any(
+            _has_flag_form(item) for item in get_args(core) if item is not type(None)
+        )
+    if not isinstance(origin, type) or issubclass(origin, str | bytes):
+        return True
+    return not (
+        issubclass(origin, (BaseModel, Mapping, Set, Sequence)) or is_dataclass(origin)
+    )
+
+
+def _parses_text(args_model: type[BaseModel], name: str, field: Any) -> bool:
+    """Does the author turn the text of the flag into the value?"""
+    validators = args_model.__pydantic_decorators__.field_validators.values()
+    if any(
+        item.info.mode in ("before", "plain", "wrap")
+        and {name, "*"} & set(item.info.fields)
+        for item in validators
+    ):
+        return True
+    return any(
+        isinstance(item, BeforeValidator | PlainValidator | WrapValidator)
+        for item in field.metadata
+    )
+
+
 def _option_type(
     annotation: object, metadata: list[Any]
-) -> tuple[ValueType, tuple[str, ...]]:
-    marker = next((item for item in metadata if isinstance(item, CliValue)), None)
+) -> tuple[ValueType, tuple[Any, ...]]:
+    marker = next(
+        (
+            item
+            for item in _markers(annotation, metadata)
+            if isinstance(item, CliValue)
+        ),
+        None,
+    )
     if marker is not None:
         return marker.value_type, ()
     core = _core_type(annotation)
+    choices: list[Any] | None = None
     if get_origin(core) is Literal:
-        return "string", tuple(str(choice) for choice in get_args(core))
+        choices = [item for item in get_args(core) if item is not None]
+    elif isinstance(core, type) and issubclass(core, Enum):
+        choices = list(core)
+    if choices is not None:
+        values = tuple(
+            item.value if isinstance(item, Enum) else item for item in choices
+        )
+        if all(isinstance(value, str) for value in values):
+            return "string", tuple(str.__str__(value) for value in values)
+        if all(
+            isinstance(value, int) and not isinstance(value, bool) for value in values
+        ):
+            return "integer", tuple(int(value) for value in values)
+        raise TypeError("choices must be all strings or all integers")
     if core is bool:
         return "boolean", ()
     if core is int:
@@ -111,11 +190,13 @@ def _is_domain_annotation(annotation: object) -> bool:
     origin = get_origin(core)
     if core is CapabilityConfiguration or origin is CapabilityConfiguration:
         return False
-    if origin is not None:
+    if origin is not None or any(_markers(annotation)):
         return True
     if core in {str, bool, int, float, date, datetime, Any}:
         return True
-    if isinstance(core, type) and issubclass(core, Path):
+    if core in {dict, list, set, frozenset, tuple}:
+        return True  # an argument without a flag form: the declaration says so
+    if isinstance(core, type) and issubclass(core, Path | Enum | UUID | Decimal):
         return True
     return not isinstance(core, type)
 
@@ -137,34 +218,55 @@ def _options(
             continue
         annotation = field.annotation
         core = _core_type(annotation)
+        markers = list(_markers(annotation, field.metadata))
         value_marker = next(
-            (item for item in field.metadata if isinstance(item, CliValue)), None
+            (item for item in markers if isinstance(item, CliValue)), None
         )
         multiple = get_origin(core) is list and value_marker is None
         if multiple:
             annotation = get_args(core)[0]
+        if (
+            value_marker is None
+            and not _parses_text(args_model, name, field)
+            and (
+                not _has_flag_form(annotation)
+                or (multiple and _core_type(annotation) is bool)
+            )
+        ):
+            raise TypeError(
+                f"argument {name!r} has a type without a flag form; annotate it "
+                'with CliValue("json"), for example '
+                f'Annotated[..., CliValue("json")]'
+            )
         field_schema = schemas.get(name)
         constraints = (
             field_schema.get("items", field_schema)
             if multiple and field_schema is not None
             else field_schema
         )
-        value_type, choices = _option_type(annotation, field.metadata)
-        flag_marker = next(
-            (item for item in field.metadata if isinstance(item, CliFlag)), None
-        )
-        default = (
-            (
-                field.get_default(call_default_factory=True)
-                if field.default_factory is not None
-                else None
+        try:
+            value_type, choices = _option_type(
+                annotation, [] if multiple else field.metadata
             )
-            if field.default is PydanticUndefined
-            else field.default
+        except TypeError as error:
+            raise TypeError(f"argument {name!r}: {error}") from error
+        flag_marker = next(
+            (item for item in markers if isinstance(item, CliFlag)), None
         )
+        flag = flag_marker.flag if flag_marker else f"--{name.replace('_', '-')}"
+        taken = _RESERVED_ARGUMENTS & {name, flag.removeprefix("--").replace("-", "_")}
+        if taken:
+            raise ValueError(
+                f"the argument name {min(taken)!r} is used by the framework; "
+                "rename the argument"
+            )
+        factory = field.default_factory
+        default = None if field.default is PydanticUndefined else field.default
+        if factory in (list, dict, set, frozenset, tuple):
+            default = factory()
         options.append(
             Option(
-                flag_marker.flag if flag_marker else f"--{name.replace('_', '-')}",
+                flag,
                 value_type,
                 required=field.is_required(),
                 default=default,
@@ -173,9 +275,20 @@ def _options(
                 multiple=multiple,
                 argument_name=name if flag_marker else None,
                 constraints=constraints,
+                default_factory=factory is not None,
             )
         )
     return tuple(options)
+
+
+def _example(words: str, options: Sequence[Option]) -> str:
+    """A command line with a placeholder for every required flag."""
+    for option in options:
+        if option.required:
+            words += f" {option.name}"
+            if option.value_type != "boolean":
+                words += f" {option.name.removeprefix('--').replace('-', '_').upper()}"
+    return words
 
 
 def _default_audit_detail(args: BaseModel) -> Mapping[str, object]:
@@ -188,6 +301,14 @@ def _default_audit_detail(args: BaseModel) -> Mapping[str, object]:
         elif isinstance(value, (date, datetime)):
             detail[name] = str(value)
     return detail
+
+
+def _no_factory(annotation: object) -> str:
+    name = getattr(annotation, "__name__", repr(annotation))
+    return (
+        f"no dependency factory registered for {name}; register one with "
+        'dependency(), or, if it is an argument, annotate it with CliValue("json")'
+    )
 
 
 class CapabilityDeclaration:
@@ -243,13 +364,9 @@ class CapabilityDeclaration:
             raise ValueError(f"operation {of!r} is not declared") from error
         command_examples = examples
         if not command_examples:
-            generated = f"{self.capability} {' '.join(path)}"
-            for option in declared.command.options:
-                if option.required:
-                    placeholder = option.name.removeprefix("--").replace(
-                        "-", "_"
-                    ).upper()
-                    generated += f" {option.name} {placeholder}"
+            generated = _example(
+                f"{self.capability} {' '.join(path)}", declared.command.options
+            )
             if declared.mode != "read" and not declared.command.hidden_input_argument:
                 generated += " --dry-run"
             generated += " --json"
@@ -331,6 +448,13 @@ class CapabilityDeclaration:
                     parameter
                     for parameter in parameters
                     if _is_domain_annotation(annotations[parameter.name])
+                    or (
+                        # The secret that is asked for at the terminal.
+                        hidden_input is not None
+                        and parameter.name == hidden_input[0]
+                        and _core_type(annotations[parameter.name])
+                        in (SecretStr, SecretBytes)
+                    )
                 )
                 dependency_parameters = tuple(
                     parameter
@@ -385,13 +509,9 @@ class CapabilityDeclaration:
             )
             command_examples = examples
             if not command_examples:
-                generated = f"{self.capability} {' '.join(command_path)}"
-                for option in derived_options:
-                    if option.required:
-                        placeholder = option.name.removeprefix("--").replace(
-                            "-", "_"
-                        ).upper()
-                        generated += f" {option.name} {placeholder}"
+                generated = _example(
+                    f"{self.capability} {' '.join(command_path)}", derived_options
+                )
                 if mode != "read" and hidden_input is None:
                     generated += " --dry-run"
                 generated += " --json"
@@ -465,6 +585,17 @@ class CapabilityDeclaration:
             {item.command.operation: item.result_model for item in self._declared}
         )
 
+    def _check_dependencies(self) -> None:
+        """Fail when an injected parameter has no factory."""
+        for item in self._declared:
+            for annotation in (*item.dependencies, *item.audit_dependencies):
+                if CapabilityConfiguration in (annotation, get_origin(annotation)):
+                    continue
+                if annotation not in self._dependency_factories:
+                    raise TypeError(
+                        f"{item.command.operation}: {_no_factory(annotation)}"
+                    )
+
     def build_registry(
         self,
         binding: CapabilityConfiguration,
@@ -489,8 +620,7 @@ class CapabilityDeclaration:
                 )
             factory = self._dependency_factories.get(annotation)
             if factory is None:
-                name = getattr(annotation, "__name__", repr(annotation))
-                raise TypeError(f"no dependency factory registered for {name}")
+                raise TypeError(_no_factory(annotation))
             if annotation not in constructed:
                 constructed[annotation] = factory(binding)
             return constructed[annotation]

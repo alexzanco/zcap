@@ -30,6 +30,13 @@ are kept in a capability's `results/` directory for at least 7 days and pruned
 by age at a later spill. Explicit `--deliver file:<path>` targets are never
 pruned.
 
+What a handler or its child process prints goes to stderr, so stdout holds only
+the answer. A handler that calls `sys.exit` gives `internal_error` for a read and
+`uncertain_outcome` for a change.
+
+A boolean flag that is required or defaults to true also has `--no-NAME`, and
+`agent-context` names it in `negated_by`.
+
 Text that is not valid Unicode is replaced with `?`. NaN and Infinity are never
 emitted: a read fails with `internal_error`, and a completed mutation reports
 `status: "partial"` with `outcome_available: false`. The message of the error, or
@@ -165,12 +172,15 @@ file. This is experimental.
 
 A list shows one page of at most 4096 bytes, so a careless call cannot fill the
 caller's context. The `hint` says how many rows there are at least and how large they
-are. On a paged command with a cursor, `--all` returns every row in one call:
+are. On a paged command with a cursor, `--all` returns every row in one call, unless the
+tool has its own `all` argument:
 
 - up to 24000 bytes inline, the one exception to the inline bound above;
 - more than that as `first_items`, `total` and `all_rows_file`, a private file with
   one JSON object per line;
 - with `truncated: true` and a warning if a later page failed.
+
+The row files are pruned like spill files.
 
 It is refused for a list whose reads the rules file sends to the phone, because every
 page would need an approval.

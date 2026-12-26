@@ -18,10 +18,12 @@ INLINE_BYTES = 24_000
 _MAX_PAGES = 500
 
 
-def _rows_key(result: Any) -> str | None:
+def _rows_key(result: Any, declared: str | None) -> str | None:
     if not isinstance(result, dict) or "next_cursor" not in result:
         return None
     lists = [key for key, value in result.items() if isinstance(value, list)]
+    if declared in lists:
+        return declared
     if "items" in lists:
         return "items"
     return lists[0] if len(lists) == 1 else None
@@ -57,10 +59,15 @@ def collect(
     token = envelope.whole_pages.set(True)
     try:
         for _ in range(_MAX_PAGES):
+            envelope.page_rows_key.set(None)
             answer = invoke(replace(request, raw_args=raw_args))
             full = answer.unbounded or answer.envelope
             result = full.get("result")
-            found = _rows_key(result) if full.get("ok") else None
+            found = (
+                _rows_key(result, envelope.page_rows_key.get())
+                if full.get("ok")
+                else None
+            )
             if found is None or not isinstance(result, dict):
                 if not rows:
                     return answer  # the error, or a result that is not a page
@@ -111,6 +118,7 @@ def collect(
         json.dumps(row, ensure_ascii=False) + "\n" for row in whole["result"][key]
     )
     batch.create_file(path, text)
+    envelope.prune_automatic_spills(folder)
     sample = whole["result"][key][:3]
     short = {
         **whole,

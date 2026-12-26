@@ -30,6 +30,8 @@ from zcap.runtime import InvocationResult, OnboardingMode, OperationRequest
 
 CONFIRM = "confirm"
 _MAX_JSON_BYTES = 1_048_576
+# Clients allow 128 or less and may put a prefix before the name.
+_MAX_NAME = 64
 _QUOTED_ID = re.compile(r'"([A-Z2-7]{8})"')
 _TYPES = {
     "string": "string",
@@ -103,7 +105,13 @@ def _property(option: Option) -> dict[str, Any]:
     if kind is None:  # json, json-file: the value itself, never a file name
         schema = {
             key: limits[key]
-            for key in ("type", "items", "properties", "additionalProperties")
+            for key in (
+                "type",
+                "items",
+                "properties",
+                "required",
+                "additionalProperties",
+            )
             if key in limits
         }
     else:
@@ -111,7 +119,7 @@ def _property(option: Option) -> dict[str, Any]:
         schema.update(
             {key: limits[key] for key in _LIMITS.get(kind, ()) if key in limits}
         )
-        if option.choices and not any("<path>" in item for item in option.choices):
+        if option.choices and "file:<path>" not in option.choices:
             schema["enum"] = list(option.choices)
     if option.multiple:
         schema = {"type": "array", "items": schema, "minItems": 1}
@@ -148,9 +156,16 @@ def _value(option: Option, value: Any) -> Any:
             raise _invalid(f"{name}: must be true or false")
         return value
     if kind in ("integer", "number"):
+        # In JSON Schema 5.0 is an integer too.
+        if kind == "integer" and type(value) is float and value.is_integer():
+            value = int(value)
         if type(value) is not int and (kind == "integer" or type(value) is not float):
-            raise _invalid(f"{name}: must be a {kind}")
-        converted: Any = option.parser_type(value)
+            article = "an" if kind == "integer" else "a"
+            raise _invalid(f"{name}: must be {article} {kind}")
+        try:
+            converted: Any = option.parser_type(value)
+        except OverflowError:
+            raise _invalid(f"{name}: the number is too large") from None
     elif kind in ("json", "json-file"):
         if kind == "json-file" and len(json.dumps(value)) > _MAX_JSON_BYTES:
             raise _invalid(f"{name}: input exceeds {_MAX_JSON_BYTES} bytes")
@@ -161,7 +176,7 @@ def _value(option: Option, value: Any) -> Any:
         converted = Path(value) if kind == "path" else value
     if (
         option.choices
-        and not any("<path>" in item for item in option.choices)
+        and "file:<path>" not in option.choices
         and converted not in option.choices
     ):
         raise _invalid(f"{name}: invalid choice", list(option.choices))
@@ -296,6 +311,11 @@ class Surface:
             ):
                 continue
             name = "_".join(command.path)
+            if len(name) > _MAX_NAME:
+                raise ConfigError(
+                    f"the MCP name {name!r} is longer than {_MAX_NAME} characters; "
+                    "give the command a shorter path"
+                )
             if name in self.commands:
                 raise ConfigError(f"two commands have the MCP name {name!r}")
             self.commands[name] = command

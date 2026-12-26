@@ -76,7 +76,9 @@ def _normalize_command_arguments(
                     f"argument {option.name} was supplied more than once"
                 )
             normalized[canonical_name] = normalized.pop(public_name)
-        if canonical_name not in normalized and not option.required:
+        if canonical_name not in normalized and not (
+            option.required or option.default_factory
+        ):
             normalized[canonical_name] = option.default
     for name, fixed_value in command.fixed_args.items():
         if name in normalized and normalized[name] != fixed_value:

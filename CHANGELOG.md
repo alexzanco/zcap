@@ -14,6 +14,44 @@ distribution names (`zcap`, `mailctl`, ...).
 The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so the
 tools and the library no longer have to be updated together.
 
+### Changed: what a tool author may have to do
+- zcap-python (breaking): An argument named `batch`, `config`, `confirmation_id`,
+  `deliver`, `dry_run` or `json` raises `ValueError`. Before, its value was lost.
+  Rename it. An argument named `all` now reaches the handler.
+- zcap-python (breaking): A `dict`, `set`, `tuple`, `BaseModel`, dataclass or a list
+  of these (or of `bool`) as an argument raises `TypeError`. Annotate it with
+  `CliValue("json")`, or give the field a `before` validator that reads the text.
+- zcap-python (breaking): A bare `dict`, `list`, `set`, `tuple`, or an `Enum`, `UUID`
+  or `Decimal` in a handler's parameters is an argument now, not a dependency. A
+  `Literal` or `Enum` with mixed or non-string, non-integer values raises `TypeError`.
+- zcap-python (breaking): A dependency without a factory raises `TypeError` when the
+  tool is built (`cli()`, `run()`), not when a command runs. Register the factory
+  before that. This includes a `SecretStr` parameter that is not the hidden input.
+- zcap-python (breaking): Command words and argument names must be ASCII letters,
+  digits, `_` and `-`, or `ValueError` is raised. Rename them.
+- zcap-python (breaking): `<tool> mcp` does not start if the words of a command,
+  joined with `_`, are longer than 64 characters. Shorten the path.
+- zcap-python (breaking): A boolean that is required or defaults to true also gets
+  `--no-NAME`. A tool that declares both `x: bool = True` and an argument `no_x`
+  fails at start. Rename one.
+- zcap-python (breaking): The hints that named old mail and calendar commands are
+  gone. An old form is now an ordinary unknown command or flag.
+- zcap-python: What a handler prints goes to stderr. A handler that writes its own
+  result to stdout must return it instead.
+- zcap-python: `sys.exit` in a handler is `internal_error` for a read and
+  `uncertain_outcome` for a change.
+
+### Fixed
+- zcap-python: Integer `Literal` arguments work, and stay integers in the schemas.
+- zcap-python: A `default_factory` runs for every call, not once at start.
+- zcap-python: `agent-context` works with a `Path` or `date` default.
+- zcap-python: `--all` returns all rows of a `fit_page` result with several lists.
+- zcap-python: A `%` in a description no longer breaks `--help`; `zcap guide` takes a
+  description with several paragraphs; `--help` after flags shows the command.
+- zcap-python: MCP keeps the `required` fields of a JSON argument, takes `5.0` for an
+  integer and refuses a number that is too large.
+- zcap-python: Old `--all` row files are pruned.
+
 ### Added
 - zcap-python (experimental): `<tool> mcp` serves a tool as an MCP server over stdio,
   with the same previews, rules, approval and audit log. It needs the new extra
