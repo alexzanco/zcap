@@ -67,6 +67,10 @@ def cli_problem(name: str, bin_dir: Path) -> str | None:
             key=lambda flag: flag["name"],
         )
     context["commands"].sort(key=lambda command: command["path"])
+    # Also from the library: how changes work, and what the rules file makes of them.
+    context.pop("rules_in_force", None)
+    context.pop("mutation_lifecycle", None)
+    expected_context.pop("mutation_lifecycle", None)
     if context != expected_context:
         return "agent-context differs from the pinned skill's CLI contract"
     return None
