@@ -157,7 +157,7 @@ class CapabilityRuntime:
         except ZcapError as error:
             response = envelope.fail(request.operation, error)
             exit_code = envelope.exit_code_for(error)
-        except Exception as error:
+        except (Exception, SystemExit) as error:
             response = envelope.unexpected(request.operation, error)
             exit_code = envelope.EXIT_INTERNAL_ERROR
 

@@ -30,6 +30,13 @@ are kept in a capability's `results/` directory for at least 7 days and pruned
 by age at a later spill. Explicit `--deliver file:<path>` targets are never
 pruned.
 
+What a handler or its child process prints goes to stderr, so stdout holds only
+the answer. A handler that calls `sys.exit` gives `internal_error` for a read and
+`uncertain_outcome` for a change.
+
+A boolean flag that is required or defaults to true also has `--no-NAME`, and
+`agent-context` names it in `negated_by`.
+
 Text that is not valid Unicode is replaced with `?`. NaN and Infinity are never
 emitted: a read fails with `internal_error`, and a completed mutation reports
 `status: "partial"` with `outcome_available: false`. The message of the error, or
@@ -63,7 +70,7 @@ Exits 5, 6 and 8 happen only when a user wrote a rules file. It can make any
 mutation return them. Without a rules file nothing changes. This is
 [experimental](approval.md).
 
-The first word of a command cannot be `approval`, `mcp`, `policy` or `setup`.
+The first word of a command cannot be `approval`, `confirm`, `mcp`, `policy` or `setup`.
 These words are reserved for the framework.
 
 Two human commands are outside the envelope contract. `<tool> setup` exits 0, 2
@@ -149,7 +156,8 @@ This is experimental.
   sent, while a person has not answered yet, or for a batch that is not finished.
 - If anything changed since the preview, nothing runs, and the answer is a new preview
   with a new ID.
-- Several IDs stop at the first problem. `not_run` lists the IDs that were not reached.
+- Several IDs run in order and stop at the first one that is not simply `ok`: an error, a
+  partial result, or a request that still waits on the phone. `not_run` lists the rest.
 - A command with hidden input is never stored. It has no short confirm.
 - Repeating the full command with `--confirmation-id` works as before.
 
@@ -160,16 +168,25 @@ rules once. Put it into the instructions of an agent, for example `AGENTS.md`, a
 agent needs no `--help` calls. Print it again after an update or a change of the rules
 file. This is experimental.
 
+The `zcap` command comes with `uv tool install zcap-python`. Installing a tool such as
+`zcap-mailctl` alone does not put it on the path.
+
 ## Whole lists: `--all`
 
 A list shows one page of at most 4096 bytes, so a careless call cannot fill the
 caller's context. The `hint` says how many rows there are at least and how large they
-are. On a paged command with a cursor, `--all` returns every row in one call:
+are. On a paged command with a cursor, `--all` returns every row in one call, unless the
+tool has its own `all` argument:
 
 - up to 24000 bytes inline, the one exception to the inline bound above;
 - more than that as `first_items`, `total` and `all_rows_file`, a private file with
   one JSON object per line;
 - with `truncated: true` and a warning if a later page failed.
+
+The row files are pruned like spill files.
+
+It is refused for a list whose reads the rules file sends to the phone, because every
+page would need an approval.
 
 This is experimental.
 
@@ -229,7 +246,8 @@ No current capability has one, so no speculative job ledger exists.
 
 From `zcap-python` 1.0, these stay compatible in every 1.x release:
 
-- the flags and verbs named above, and what they mean;
+- the flags and verbs named above, and what they mean, except those marked experimental
+  (`confirm`, `--batch`, `--all`);
 - the envelope keys `contract`, `ok`, `operation`, `result`, `error`,
   `warnings`, `dry_run`, `status`, `invocation_id`, `spilled` and
   `warning_count`, and the error keys `code`, `message`, `retryable`,

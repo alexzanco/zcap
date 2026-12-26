@@ -8,8 +8,9 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from zcap import batch, config, envelope
+from zcap import batch, config, envelope, policy
 from zcap.commands import Command
+from zcap.errors import ZcapError
 from zcap.runtime import InvocationResult, OperationRequest
 
 # More than a page, less than what agents cut from the output of a command.
@@ -17,10 +18,12 @@ INLINE_BYTES = 24_000
 _MAX_PAGES = 500
 
 
-def _rows_key(result: Any) -> str | None:
+def _rows_key(result: Any, declared: str | None) -> str | None:
     if not isinstance(result, dict) or "next_cursor" not in result:
         return None
     lists = [key for key, value in result.items() if isinstance(value, list)]
+    if declared in lists:
+        return declared
     if "items" in lists:
         return "items"
     return lists[0] if len(lists) == 1 else None
@@ -33,6 +36,13 @@ def collect(
     request: OperationRequest,
 ) -> InvocationResult:
     """Read pages until there is no next cursor, and return their rows together."""
+    effect = policy.effects(capability, [(command.operation, command.mode)])
+    if effect[command.operation] == "asks":
+        raise ZcapError(
+            "--all does not work here: a person must approve each page of this list",
+            code="invalid_input",
+            suggestion="read single pages with --limit and --cursor",
+        )
     limits = {item.destination: item.constraints or {} for item in command.options}
     raw_args = dict(request.raw_args)
     if "limit" in limits and "limit" not in raw_args:
@@ -49,10 +59,15 @@ def collect(
     token = envelope.whole_pages.set(True)
     try:
         for _ in range(_MAX_PAGES):
+            envelope.page_rows_key.set(None)
             answer = invoke(replace(request, raw_args=raw_args))
             full = answer.unbounded or answer.envelope
             result = full.get("result")
-            found = _rows_key(result) if full.get("ok") else None
+            found = (
+                _rows_key(result, envelope.page_rows_key.get())
+                if full.get("ok")
+                else None
+            )
             if found is None or not isinstance(result, dict):
                 if not rows:
                     return answer  # the error, or a result that is not a page
@@ -103,6 +118,7 @@ def collect(
         json.dumps(row, ensure_ascii=False) + "\n" for row in whole["result"][key]
     )
     batch.create_file(path, text)
+    envelope.prune_automatic_spills(folder)
     sample = whole["result"][key][:3]
     short = {
         **whole,
