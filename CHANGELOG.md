@@ -37,6 +37,12 @@ tools and the library no longer have to be updated together.
   phone approval for all of them, a failed line does not stop the others, and the same
   command continues after a stop without repeating a finished line. Tools need no new
   code. See [the contract](docs/cli-contract.md#batches).
+- zcap-python (experimental): `<tool> confirm ID [ID...]` runs previewed commands
+  without repeating them. An ID runs once.
+- zcap-python (experimental): `--all` on a paged list returns every row in one call, a
+  very long list as a file. A page says how much there is.
+- zcap-python (experimental): the rules file has the decision `run`: no preview and no
+  confirmation. With `ask`, the caller no longer confirms before the person is asked.
 - zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
   `next_cursor`.
 
@@ -46,7 +52,7 @@ tools and the library no longer have to be updated together.
   learn a tool before.
 - zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
   `approval_pending`, `approval_denied`, `policy_denied` and `approval_unavailable`,
-  and the first command words `approval`, `mcp`, `policy` and `setup` are reserved.
+  and the first command words `approval`, `confirm`, `mcp`, `policy` and `setup` are reserved.
 - zcap-python: `assert_agent_context_snapshot` compares only what the tool declares.
   Committed snapshots stay valid.
 

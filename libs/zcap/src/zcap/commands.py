@@ -59,6 +59,12 @@ _BATCH = Option(
         "names; flags given here apply to every line."
     ),
 )
+_ALL = Option(
+    "--all",
+    "boolean",
+    default=False,
+    description="Return every row in one call; a very long list goes to a file.",
+)
 
 
 @dataclass(frozen=True)
@@ -88,6 +94,17 @@ class Command:
     def requires_confirmation(self) -> bool:
         return self.mode == "confirmed_mutation"
 
+    @property
+    def pages(self) -> bool:
+        """Does ``--all`` work: a paged read with a cursor and no flag of that name?"""
+        names = {item.name for item in self.options}
+        return (
+            self.paginated
+            and self.mode == "read"
+            and "--cursor" in names
+            and "--all" not in names
+        )
+
     def __post_init__(self) -> None:
         common: list[Option] = [_CONFIG]
         if self.returns_data:
@@ -99,6 +116,8 @@ class Command:
             common.append(_CONFIRMATION)
         if self.batchable:
             common.append(_BATCH)
+        if self.pages:
+            common.append(_ALL)
         declared = {item.name for item in self.options}
         combined = self.options + tuple(
             item for item in common if item.name not in declared

@@ -57,9 +57,9 @@ def cli_problem(name: str, bin_dir: Path) -> str | None:
     # Configuration names depend on the deployment. Commands and flags do not.
     context["available_configurations"] = ["default"]
     for command in context["commands"]:
-        # The library adds --batch, and the ID that a batch of changes needs. The
-        # tools do not declare them, and a tool runs with several library versions.
-        added = {"--batch"}
+        # The library adds --all and --batch, and the ID that a batch of changes needs.
+        # The tools do not declare them, and a tool runs with several library versions.
+        added = {"--all", "--batch"}
         if not command["traits"]["requires_confirmation"]:
             added.add("--confirmation-id")
         command["flags"] = sorted(

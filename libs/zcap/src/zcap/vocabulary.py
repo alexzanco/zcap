@@ -24,7 +24,9 @@ BANNED_TOKENS = {
 
 
 # First command words kept for the framework.
-RESERVED_COMMAND_WORDS = frozenset({"approval", "mcp", "policy", "setup"})
+RESERVED_COMMAND_WORDS = frozenset(
+    {"approval", "confirm", "mcp", "policy", "setup"}
+)
 
 
 def validate_command(command: object) -> None:

@@ -16,18 +16,6 @@ _VALUE_NAMES = {
     "json": "JSON",
     "json-file": "JSON-FILE",
 }
-_BATCH_NOTE = (
-    "Many items: write one JSON object per line into a file, with the flag names as "
-    "keys, and run",
-    "    the command once with --batch FILE. Flags given beside it apply to every "
-    "line. Example line: {example}",
-)
-_BATCH_CHANGES = (
-    "    A batch that changes something first returns one error.preview and one "
-    "error.confirmation_id",
-    "    for all lines; repeat the command with --confirmation-id ID. After a stop, "
-    "the same command continues.",
-)
 _UTILITIES = frozenset({"agent-context", "config", "doctor"})
 _MARKS = {"read": "", "mutation": "  (changes)", "confirmed_mutation": "  (confirm)"}
 
@@ -63,27 +51,20 @@ def _entry(tool: str, command: Command, *, flags: bool) -> list[str]:
 
 def _notes(tool: str, commands: Sequence[Command], errors: str) -> list[str]:
     modes = {command.mode for command in commands}
-    lines = [
-        'Output is always one JSON object: {"ok": true, "result": ...}, or '
-        '{"ok": false, "error":',
-        f'{{"code", "message"}}}} on {errors}. A large result is written to the file '
-        "in result.path.",
-    ]
-    if any(command.paginated for command in commands):
-        lines.append(
-            "Lists are paged: repeat with --cursor set to result.next_cursor until it "
-            "is null."
-        )
+    lines = [f"Prints one JSON object with result, or with error (on {errors})."]
     if any(option.multiple for command in commands for option in command.options):
-        lines.append("A flag followed by ... can be repeated for several values.")
+        lines.append("...: repeat the flag for several values.")
+    if any(command.pages for command in commands):
+        lines.append("Lists show a page. --all returns every row in one call.")
+    elif any(command.paginated for command in commands):
+        lines.append("Lists show a page. Repeat with --cursor NEXT_CURSOR.")
     if "mutation" in modes:
-        lines.append("(changes): runs at once. Add --dry-run to see what it would do.")
+        lines.append("(changes): runs at once; --dry-run only shows it.")
     if "confirmed_mutation" in modes:
-        lines += [
-            "(confirm): the first call changes nothing and returns error.preview and "
-            "error.confirmation_id.",
-            "    Repeat the identical command with --confirmation-id ID to run it.",
-        ]
+        lines.append(
+            f"(confirm): shows a preview with an ID. Then `{tool} confirm ID [ID...]` "
+            "runs it."
+        )
     batchable = [command for command in commands if command.batchable]
     if batchable:
         option = next(
@@ -97,9 +78,9 @@ def _notes(tool: str, commands: Sequence[Command], errors: str) -> list[str]:
         )
         value = '"..."' if option.value_type in ("string", "path") else "123"
         example = f'{{"{option.name.removeprefix("--")}": {value}}}'
-        lines += [line.replace("{example}", example) for line in _BATCH_NOTE]
-        if any(command.consequential for command in batchable):
-            lines += _BATCH_CHANGES
+        lines.append(
+            f"Many items: --batch FILE, one line per item with its flags: {example}"
+        )
     return lines
 
 
@@ -125,7 +106,7 @@ def render(
     listed = listing(flags=True)
     complete = bool(group) or len(listed) <= PAGE_LIMIT
     if complete:
-        lines += ["All commands and their flags ([...] is optional):", listed]
+        lines += ["Commands ([...] is optional):", listed]
     else:
         groups = dict.fromkeys(item.path[0] for item in own)
         lines += ["All commands:", listing(flags=False), "", "Flags of a group:"]
@@ -133,8 +114,7 @@ def render(
     lines += ["", *_notes(tool, own, errors)]
     if not group:
         lines.append(
-            f"Every command also takes --config NAME. `{tool} config list` shows the "
-            f"names; `{tool} doctor` checks the setup."
+            f"Also: --config NAME, `{tool} config list`, `{tool} doctor`."
         )
         if epilog:
             lines.append(epilog)

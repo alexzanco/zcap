@@ -113,7 +113,7 @@ def _folder(capability: str) -> Path:
     return folder
 
 
-def _create(path: Path, text: str) -> None:
+def create_file(path: Path, text: str) -> None:
     """Write a private file that appears complete or not at all."""
     temporary = path.with_name(f".{path.name}.{secrets.token_hex(6)}")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -169,6 +169,11 @@ class _Journal:
         row = {"line": line, "state": state, **more}
         encoded = json.dumps(row, ensure_ascii=False, default=str) + "\n"
         os.write(self._file, encoded.encode("utf-8", "replace"))
+        os.fsync(self._file)
+
+
+    def note(self, text: str) -> None:
+        os.write(self._file, f"{text}\n".encode())
         os.fsync(self._file)
 
 
@@ -334,7 +339,8 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
 
     def write() -> Path:
         path = _folder(registry.capability) / f"read-{secrets.token_hex(8)}.jsonl"
-        _create(path, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        create_file(path, text)
         return path
 
     _results(summary, rows, write)
@@ -400,7 +406,7 @@ def _plan(
     }
     identity = _digest(plan)
     path = _folder(registry.capability) / f"{identity}.json"
-    _create(path, json.dumps(plan, ensure_ascii=False))
+    create_file(path, json.dumps(plan, ensure_ascii=False))
     preview: dict[str, Any] = {"total": len(items), "will_run": len(planned)}
     if cannot:
         preview["cannot_run"] = [
@@ -432,7 +438,7 @@ def _plan(
             code="confirmation_required",
             suggestion=(
                 "check the preview, then repeat the identical command with "
-                f"--confirmation-id {identity}"
+                "--confirmation-id"
             ),
         ),
     )
@@ -579,9 +585,11 @@ def _run(
         )
     if not_tried or any(item["code"] in envelope.RETRYABLE_CODES for item in failed):
         summary["next"] = (
-            "repeat the identical command, with the same confirmation id, to continue; "
+            "repeat the same command to continue; "
             "lines that are done or unclear are not run again"
         )
+    elif failed:
+        summary["next"] = "correct the failed lines and put only those into a new file"
     if unclear:
         summary["check"] = "look at the unclear items yourself; they may be changed"
     rows = [{"line": line, "result": done[line]} for line in sorted(done)]
@@ -591,6 +599,55 @@ def _run(
     )
     result["status"] = "ok" if len(done) == plan["total"] else "partial"
     return result
+
+
+def _direct(registry: Any, operation: Any, arguments, items, options) -> dict[str, Any]:
+    """Run without a preview, as the rules file says. The same list runs only once.
+
+    There is no id to repeat, so the content of the command finds its earlier plan.
+    """
+    key = _digest(
+        [
+            operation.name,
+            options["config_name"],
+            approval.exact(options["configuration"]),
+            [approval.exact(value) for value in arguments],
+        ]
+    )
+    folder = _folder(registry.capability)
+    pointer = _Journal(folder / f"{key}.direct")
+    try:
+        pointer.lock()
+        identity = pointer.path.read_text(encoding="utf-8").strip()[-52:]
+        plan = _stored_plan(registry, operation, arguments, options, identity)
+        earlier = plan is not None
+        if plan is None:
+            preview = _plan(
+                registry, operation, arguments, items, options, dry_run=False
+            )
+            identity = preview["error"]["confirmation_id"]
+            pointer.note(identity)
+            plan = _stored_plan(registry, operation, arguments, options, identity)
+            assert plan is not None
+        response = _run(
+            registry,
+            operation,
+            arguments,
+            items,
+            options,
+            plan=plan,
+            identity=identity,
+        )
+    finally:
+        pointer.close()
+    summary = response["result"]
+    if earlier and summary.get("done_earlier") == summary["done"]:
+        response["warnings"] = [
+            "this list already ran in the last 24 hours, so nothing ran now; to run it "
+            "a second time, preview it with --dry-run and confirm it",
+            *response["warnings"],
+        ][:3]
+    return response
 
 
 def run(
@@ -630,4 +687,10 @@ def run(
                 plan=plan,
                 identity=confirmation_id,
             )
+    if (
+        not dry_run
+        and confirmation_id is None
+        and policy.without_preview(registry.capability, name, operation._mode)
+    ):
+        return _direct(registry, operation, arguments, items, options)
     return _plan(registry, operation, arguments, items, options, dry_run=dry_run)

@@ -18,7 +18,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 SYSTEM_POLICY = Path("/etc/zcap/policy.yaml")
 _MAX_BYTES = 65536
 
-Decision = Literal["allow", "ask", "never"]
+# allow: as the tool declares it, with a preview where it has one. run: at once, without
+# a preview. ask: a person decides on the phone. never: refused.
+Decision = Literal["allow", "run", "ask", "never"]
 
 
 class _Strict(BaseModel):
@@ -72,6 +74,14 @@ class Policy:
             if rule.tool in ("*", tool) and rule.operation in ("*", operation):
                 return rule.decision, f"rule {number}"
         return getattr(self.document.default, mode), f"default {mode}"
+
+
+def without_preview(tool: str, operation: str, mode: str) -> bool:
+    """Do the rules replace the preview and confirmation of this operation?"""
+    rules = load()
+    if rules is None or rules.document is None:
+        return False
+    return rules.decide(tool, operation, mode)[0] != "allow"
 
 
 def account_home() -> Path | None:

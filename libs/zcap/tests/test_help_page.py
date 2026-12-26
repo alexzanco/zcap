@@ -55,7 +55,7 @@ def test_the_page_names_every_command_with_its_flags() -> None:
         "democtl items delete --id INT...  (confirm)\n",
     ):
         assert line in page
-    for text in ("--dry-run", "--confirmation-id ID", "--cursor set to", "on stderr"):
+    for text in ("--dry-run", "democtl confirm ID", "--all returns", "on stderr"):
         assert text in page
     assert "democtl setup" in page
 
@@ -69,7 +69,7 @@ def test_the_page_says_only_what_the_tool_has() -> None:
         return {"id": id}
 
     page = _help(tool)
-    for text in ("--confirmation-id", "--dry-run", "--cursor", "can be repeated"):
+    for text in ("--confirmation-id", "--dry-run", "--cursor", "--all"):
         assert text not in page
 
 

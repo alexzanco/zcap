@@ -171,9 +171,8 @@ def test_never_and_allow_and_first_match():
         "  - {tool: '*', operation: '*', decision: never}\n"
     )
     tool = Tool()
-    confirm = tool.call("items.delete", name="a").envelope["error"]["confirmation_id"]
 
-    assert tool.code("items.delete", name="a", confirm=confirm) == "policy_denied"
+    assert tool.code("items.delete", name="a") == "policy_denied"
     assert tool.code() == "ok"
     assert tool.ran == ["a"]
 
@@ -225,7 +224,7 @@ def test_approve_then_repeat_runs_once(phone):
         5,
         False,
     )
-    assert "Stop now" in error["suggestion"] and "identical" in error["suggestion"]
+    assert "Stop now" in error["suggestion"] and "same command" in error["suggestion"]
     assert tool.code() == "approval_pending"
     assert len(phone.messages) == 1 and tool.ran == []
 
@@ -243,8 +242,8 @@ def test_approve_then_repeat_runs_once(phone):
 
 def test_the_confirmation_id_alone_is_never_enough(phone):
     tool = Tool()
-    preview = tool.call("items.delete", name="a").envelope["error"]
-    assert preview["code"] == "confirmation_required" and phone.messages == []
+    preview = tool.call("items.delete", name="a", dry_run=True).envelope["result"]
+    assert phone.messages == []
 
     for _ in range(3):
         code = tool.code("items.delete", name="a", confirm=preview["confirmation_id"])
@@ -371,14 +370,14 @@ def test_changed_arguments_need_their_own_approval(phone):
 
 def test_changed_item_state_needs_a_new_approval(phone):
     tool = Tool()
-    old = tool.call("items.delete", name="a").envelope["error"]["confirmation_id"]
+    planned = tool.call("items.delete", name="a", dry_run=True).envelope["result"]
+    old = planned["confirmation_id"]
     tool.call("items.delete", name="a", confirm=old)
     phone.press("approve")
     tool.state = 2
 
     assert tool.code("items.delete", name="a", confirm=old) == "confirmation_required"
-    new = tool.call("items.delete", name="a").envelope["error"]["confirmation_id"]
-    assert tool.code("items.delete", name="a", confirm=new) == "approval_pending"
+    assert tool.code("items.delete", name="a") == "approval_pending"
     assert tool.ran == []
 
 
@@ -522,10 +521,8 @@ def test_secrets_are_redacted_and_still_bound(phone):
             dry_run=False,
             configuration=Settings(),
         )
-        first = registry.invoke("items.send", confirmation_id=None, **kwargs)
-        confirm = first["error"]["confirmation_id"]
         try:
-            registry.invoke("items.send", confirmation_id=confirm, **kwargs)
+            registry.invoke("items.send", confirmation_id=None, **kwargs)
         except zcap.errors.ZcapError as error:
             return error.code
         return "ok"

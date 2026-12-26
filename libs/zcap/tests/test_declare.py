@@ -624,6 +624,7 @@ def test_static_and_derived_styles_have_identical_context_and_behavior(
         "fixture", declaration.commands(), available_configurations=["default"]
     )
 
+    monkeypatch.setattr("zcap.pending.secrets.choice", lambda letters: letters[0])
     static_cli = _fixture_cli(STATIC_COMMANDS, _static_registry)
     derived_cli = _fixture_cli(declaration.commands(), declaration.build_registry)
     flows = (
