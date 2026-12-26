@@ -69,8 +69,9 @@ tools and the library no longer have to be updated together.
   the mask is refused with a request to run setup again. The default setup accepts
   required secret fields through a hidden prompt.
 - zcap-python: An error about a broken configuration file no longer quotes its content.
-- zcap-python: `doctor` no longer reports a tool as healthy when its configuration is
-  missing but required, or invalid.
+- zcap-python (breaking for scripts): `doctor` no longer reports a tool as healthy when
+  its configuration is missing but required, or invalid. It then exits 7, before 0. Run
+  `<tool> setup` first, or expect 7 on a machine without a configuration.
 - zcap-python: A doctor check that raises fails alone. Before, `doctor` lost the results
   of all checks.
 - zcap-python: A `--confirmation-id` that is not ASCII counts as a wrong id. Before, the
@@ -82,7 +83,7 @@ tools and the library no longer have to be updated together.
 ## zcap-python 1.0.0rc1 — 2026-12-25
 
 The release candidate of 1.0. Nothing in the public API or the CLI contract breaks
-from 0.8. To install it, ask for it: `pip install --pre zcap-python`.
+from 0.8. It was not published; 1.0 follows it.
 
 ### Added
 - zcap-python: The public Python API is listed in `docs/PUBLIC-API.md`, with what

@@ -63,7 +63,7 @@ Exits 5, 6 and 8 happen only when a user wrote a rules file. It can make any
 mutation return them. Without a rules file nothing changes. This is
 [experimental](approval.md).
 
-The first word of a command cannot be `approval`, `mcp`, `policy` or `setup`.
+The first word of a command cannot be `approval`, `confirm`, `mcp`, `policy` or `setup`.
 These words are reserved for the framework.
 
 Two human commands are outside the envelope contract. `<tool> setup` exits 0, 2
@@ -233,7 +233,8 @@ No current capability has one, so no speculative job ledger exists.
 
 From `zcap-python` 1.0, these stay compatible in every 1.x release:
 
-- the flags and verbs named above, and what they mean;
+- the flags and verbs named above, and what they mean, except those marked experimental
+  (`confirm`, `--batch`, `--all`);
 - the envelope keys `contract`, `ok`, `operation`, `result`, `error`,
   `warnings`, `dry_run`, `status`, `invocation_id`, `spilled` and
   `warning_count`, and the error keys `code`, `message`, `retryable`,

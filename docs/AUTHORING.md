@@ -39,6 +39,7 @@ if __name__ == "__main__":
 Run it with scratch configuration and state roots:
 
 ```bash
+uv init --bare && uv add zcap-python   # in a new, empty folder
 export ZCAP_CONFIG_HOME="$(mktemp -d)/config"
 export ZCAP_STATE_HOME="$(mktemp -d)/state"
 uv run python hello.py greetings get --name World --json
@@ -241,7 +242,7 @@ holds 4096 characters, so keep the rows short and limit the list; a list that do
 not fit is refused, never cut. If an item fails after others are done, the outcome is
 `partial` with `done`, `failed` and `not_tried`.
 
-### A whole file of calls: `--batch`
+### A whole file of calls: `--batch` (experimental)
 
 You write a command for one item. Every command with arguments also takes
 `--batch FILE`, and you write nothing for it:
@@ -387,7 +388,7 @@ hello.dependency(
 
 
 @hello.read
-def greetings_render(name: str, store: GreetingStore):
+def rendered_greetings_get(name: str, store: GreetingStore):
     """Render one configured greeting."""
     return {"message": f"{store.greeting}, {name}!"}
 
@@ -577,6 +578,7 @@ Commit the generated `agent-context` as the capability CLI's public contract and
 test it through the shared helper:
 
 ```python
+import json
 from pathlib import Path
 
 from zcap.testing import assert_agent_context_snapshot

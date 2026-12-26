@@ -15,7 +15,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "pydantic",
-    "zcap-python>=0.8,<2",
+    "zcap-python>=1.0.0rc1,<2",
 ]
 
 [project.scripts]

@@ -81,7 +81,7 @@ def register_google_onboarding(
         returns=returns,
     )
     def accounts_list(binding: CapabilityConfiguration):
-        """List verified Google Tasks accounts."""
+        """List verified Google accounts."""
         return project_accounts(binding.value)
 
     def authorize_url_audit(
@@ -107,7 +107,7 @@ def register_google_onboarding(
         }
 
     def authorize_url(args):
-        """Begin protected local Google Tasks authorization."""
+        """Begin protected local Google authorization."""
         return begin(args)
 
     authorize_url.__annotations__["args"] = (
@@ -139,7 +139,7 @@ def register_google_onboarding(
         args: AuthorizeExchangeArgs,
         binding: CapabilityConfiguration,
     ):
-        """Finish protected local Google Tasks authorization."""
+        """Finish protected local Google authorization."""
         selected = binding.value
         credentials = google_oauth.exchange_code(
             raw_code_or_url=args.raw_code_or_url,
