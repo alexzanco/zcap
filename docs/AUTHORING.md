@@ -197,6 +197,50 @@ know how far the change got. Raise `UncertainOutcome` yourself when you know tha
 a write may have been applied. Read another envelope's result with
 `zcap.read_result`, which follows `spilled: true` receipts.
 
+### One change for several items
+
+Give a change that people do in bulk a list argument. The caller repeats the flag
+(`--id 1 --id 2`), and one preview, one confirmation ID and one phone approval cover
+the whole list. `run_each` runs it:
+
+```python
+from typing import Annotated
+
+from pydantic import BaseModel, Field
+
+from zcap import Capability, PreparedOperation, run_each
+
+
+class ItemsConfig(BaseModel):
+    pass
+
+
+items = Capability("itemsctl", config=ItemsConfig)
+ITEMS = {1: "Old notes", 2: "Old recipes"}
+
+
+@items.confirmed_mutation
+def items_delete(id: Annotated[list[int], Field(min_length=1, max_length=20)]):
+    """Delete one or more items."""
+    ids = list(dict.fromkeys(id))
+    preview = [{"id": item, "title": ITEMS[item]} for item in ids]
+
+    def delete(item):
+        ITEMS.pop(item)
+        return item
+
+    return PreparedOperation(
+        preview=preview,
+        fingerprint=preview,
+        execute=lambda context: run_each(context, ids, delete),
+    )
+```
+
+Show every item in the preview, by a name that a person recognises. A phone message
+holds 4096 characters, so keep the rows short and limit the list; a list that does
+not fit is refused, never cut. If an item fails after others are done, the outcome is
+`partial` with `done`, `failed` and `not_tried`.
+
 ### A change that was certainly not applied
 
 Say so with `not_applied=True`:

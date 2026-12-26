@@ -29,6 +29,9 @@ tools and the library no longer have to be updated together.
   still `uncertain_outcome`.
 - zcap-python: `Capability(..., errors_to_stdout=True)` writes error envelopes to stdout.
   The default stays stderr.
+- zcap-python: `run_each` applies one confirmed change to a list of items, so a person
+  confirms or approves the list once. A failure in the middle gives `partial` with what
+  was done, what failed and what was not tried. `--help` says which flags repeat.
 - zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
   `next_cursor`.
 
