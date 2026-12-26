@@ -15,7 +15,7 @@ import secrets
 import sqlite3
 import time
 import unicodedata
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock_time
@@ -82,7 +82,7 @@ def _members(value: object) -> dict[str, Any] | None:
     return None
 
 
-def _exact(value: object) -> object:
+def exact(value: object) -> object:
     """Encode an argument so that two different values never look the same.
 
     Secrets are included: this form is only ever hashed. A type that cannot be
@@ -91,23 +91,23 @@ def _exact(value: object) -> object:
     if value is None or type(value) in (bool, int, str):
         return value
     if isinstance(value, Enum):
-        return ["enum", _exact(value.value)]
+        return ["enum", exact(value.value)]
     if isinstance(value, SecretStr | SecretBytes):
-        return ["secret", _exact(value.get_secret_value())]
+        return ["secret", exact(value.get_secret_value())]
     if isinstance(value, bytes):
         return ["bytes", value.hex()]
     if isinstance(value, str | int | float):
         return ["scalar", repr(value)]
     members = _members(value)
     if members is not None:
-        return ["model", _exact(members)]
+        return ["model", exact(members)]
     if isinstance(value, Mapping):
-        pairs = [[_exact(key), _exact(item)] for key, item in value.items()]
+        pairs = [[exact(key), exact(item)] for key, item in value.items()]
         return ["map", sorted(pairs, key=json.dumps)]
     if isinstance(value, list | tuple):
-        return ["list", [_exact(item) for item in value]]
+        return ["list", [exact(item) for item in value]]
     if isinstance(value, set | frozenset):
-        return ["set", sorted((_exact(item) for item in value), key=json.dumps)]
+        return ["set", sorted((exact(item) for item in value), key=json.dumps)]
     if isinstance(
         value, PurePath | date | datetime | clock_time | timedelta | UUID | Decimal
     ):
@@ -174,6 +174,74 @@ def _shown(value: object, secret_values: frozenset[str]) -> object:
     if isinstance(value, list | tuple):
         return [_shown(item, secret_values) for item in value]
     return scrub(str(value))
+
+
+def shown_arguments(args: BaseModel, configuration: BaseModel | None) -> Any:
+    """The arguments a caller gave, with secrets taken out."""
+    secret_values = frozenset(
+        item for item in [*_secret_values(args), *_secret_values(configuration)] if item
+    )
+    return json.loads(
+        json.dumps(_shown(args, secret_values), allow_nan=False, default=str)
+    )
+
+
+@dataclasses.dataclass(frozen=True)
+class Batch:
+    """The lines of a batch: their arguments, and what to show for each."""
+
+    arguments: Sequence[BaseModel]
+    rows: Sequence[Any]
+
+
+def render_batch(
+    batch: Batch,
+    *,
+    short_id: str,
+    capability: str,
+    operation: str,
+    config_name: str,
+    configuration: BaseModel | None,
+    expires_at: float,
+) -> tuple[str, str | None]:
+    """The message for a batch, and the full list as a file if it is too long."""
+    from zcap.batch import compact
+
+    secret_values = frozenset(
+        item
+        for source in (*batch.arguments, configuration, *batch.rows)
+        for item in _secret_values(source)
+        if item
+    )
+    rows = [
+        _shown(row if row is not None else argument, secret_values)
+        for argument, row in zip(batch.arguments, batch.rows, strict=False)
+    ]
+    view = compact(rows)
+
+    def line(value: object) -> str:
+        return visible(json.dumps(value, ensure_ascii=False, allow_nan=False))
+
+    until = datetime.fromtimestamp(expires_at, UTC).strftime("%H:%M UTC")
+    head = [
+        f"zcap approval #{short_id}",
+        f"tool: {visible(capability)}",
+        f"operation: {visible(operation)}",
+        f"configuration: {visible(config_name)}",
+        f"items: {len(rows)}",
+    ]
+    if "same_for_all" in view:
+        head.append(f"the same for all: {line(view['same_for_all'])}")
+    listed = [f"{n}. {line(item)}" for n, item in enumerate(view["items"], start=1)]
+    tail = ["One answer counts for all items.", f"expires: {until}"]
+    text = "\n".join([*head, *listed, *tail])
+    if _fits(text):
+        return text, None
+    note = f"The full list is in the file zcap-{short_id}.txt above. The first items:"
+    short = "\n".join([*head, note, *listed[:5], *tail])
+    if not _fits(short):
+        short = "\n".join([*head, note.removesuffix(" The first items:"), *tail])
+    return short, text
 
 
 def render(
@@ -365,7 +433,18 @@ def _send(
     capability: str,
     text: str,
     expires_at: float,
+    attachment: str | None = None,
 ) -> None:
+    if attachment is not None:
+        # First, so that nobody can approve a list that did not arrive.
+        telegram.call(
+            settings.api_url,
+            settings.token,
+            "sendDocument",
+            {"chat_id": settings.chat_id},
+            document=(f"zcap-{request_id[:8]}.txt", attachment.encode()),
+            timeout=30,
+        )
     with connection:
         connection.execute(
             "INSERT INTO requests VALUES (?, ?, ?, 'sending', ?, ?, NULL)",
@@ -407,7 +486,9 @@ def _fits(text: str) -> bool:
 
 
 def _claim(
-    digest: str, capability: str, message: Callable[[str, float], str]
+    digest: str,
+    capability: str,
+    message: Callable[[str, float], str | tuple[str, str | None]],
 ) -> tuple[str, str | None, str]:
     """Return ``(state, request id, reason)``; ``used`` means: run it now, once."""
     settings = telegram.load_settings()
@@ -445,7 +526,8 @@ def _claim(
             )
         request_id = secrets.token_hex(16)
         expires_at = now + TTL_SECONDS
-        text = message(request_id[:8], expires_at)
+        rendered = message(request_id[:8], expires_at)
+        text, attachment = rendered if isinstance(rendered, tuple) else (rendered, None)
         if not _fits(text):
             return (
                 "unavailable",
@@ -460,6 +542,7 @@ def _claim(
             capability=capability,
             text=text,
             expires_at=expires_at,
+            attachment=attachment,
         )
         return "pending", request_id, "a request was sent to the person's phone"
 
@@ -477,6 +560,7 @@ def authorize(
     preview: object,
     artifact: Callable[[], str],
     record: Callable[[str, dict[str, Any]], None],
+    batch: Batch | None = None,
 ) -> dict[str, Any]:
     """Apply the rules to one operation that is about to run.
 
@@ -513,24 +597,27 @@ def authorize(
             {"rule": rule},
             "do not run it another way; tell the person",
         )
+
+    def message(short_id: str, expires_at: float) -> str | tuple[str, str | None]:
+        common: dict[str, Any] = {
+            "short_id": short_id,
+            "capability": capability,
+            "operation": operation,
+            "config_name": config_name,
+            "configuration": configuration,
+            "expires_at": expires_at,
+        }
+        if batch is not None:
+            return render_batch(batch, **common)
+        return render(args=args, hidden_fields=hidden_fields, preview=preview, **common)
+
     try:
-        digest = hashlib.sha256(
-            json.dumps([artifact(), _exact(args)]).encode()
-        ).hexdigest()
+        bound = [exact(item) for item in batch.arguments] if batch else exact(args)
+        digest = hashlib.sha256(json.dumps([artifact(), bound]).encode()).hexdigest()
         state, request_id, reason = _claim(
             digest,
             capability,
-            lambda short_id, expires_at: render(
-                short_id=short_id,
-                capability=capability,
-                operation=operation,
-                config_name=config_name,
-                args=args,
-                hidden_fields=hidden_fields,
-                configuration=configuration,
-                preview=preview,
-                expires_at=expires_at,
-            ),
+            message,
         )
     except telegram.ChannelError as error:
         state, request_id, reason = "unavailable", None, str(error)

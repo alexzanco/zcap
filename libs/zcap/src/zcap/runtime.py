@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, NoReturn, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from zcap import config, envelope
+from zcap import batch, config, envelope
 from zcap.errors import ConfigError, ZcapError
 from zcap.operation import OperationRegistry
 
@@ -45,6 +45,8 @@ class OperationRequest:
     confirmation_id: str | None = None
     onboarding: OnboardingMode = OnboardingMode.DISABLED
     command_path: tuple[str, ...] | None = None
+    # One set of arguments per item. ``raw_args`` then holds what they share.
+    batch: Sequence[Mapping[str, Any]] | None = None
 
 
 @dataclass(frozen=True)
@@ -131,14 +133,20 @@ class CapabilityRuntime:
         try:
             configuration = self._configuration(request)
             registry = self._registry_factory(configuration)
-            response = registry.invoke(
-                request.operation,
-                raw_args=dict(request.raw_args),
-                config_name=request.config_name,
-                dry_run=request.dry_run,
-                confirmation_id=request.confirmation_id,
-                configuration=configuration.value,
-            )
+            shared: dict[str, Any] = {
+                "config_name": request.config_name,
+                "dry_run": request.dry_run,
+                "confirmation_id": request.confirmation_id,
+                "configuration": configuration.value,
+            }
+            if request.batch is not None:
+                response = batch.run(
+                    registry, request.operation, request.batch, **shared
+                )
+            else:
+                response = registry.invoke(
+                    request.operation, raw_args=dict(request.raw_args), **shared
+                )
             if response.get("ok"):
                 status = str(response.get("status", "ok"))
                 exit_code = self._outcome_exit_codes.get(status, envelope.EXIT_OK)

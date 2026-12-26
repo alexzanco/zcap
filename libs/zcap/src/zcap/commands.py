@@ -52,6 +52,13 @@ _DELIVER = Option(
 _CONFIG = Option("--config", default="default", description="Capability configuration.")
 _DRY_RUN = Option("--dry-run", "boolean", default=False)
 _CONFIRMATION = Option("--confirmation-id", default=None)
+_BATCH = Option(
+    "--batch",
+    description=(
+        "Run once per line of this JSON Lines file ('-' for stdin). Keys are the flag "
+        "names; flags given here apply to every line."
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,7 @@ class Command:
     hidden_input_argument: str | None = None
     hidden_input_prompt: str | None = None
     fixed_args: dict[str, Any] = field(default_factory=dict)
+    batchable: bool = False
     all_options: tuple[Option, ...] = field(init=False)
 
     @property
@@ -86,8 +94,11 @@ class Command:
             common.extend((_JSON, _DELIVER))
         if self.consequential:
             common.append(_DRY_RUN)
-        if self.requires_confirmation:
+        # A batch that changes something is always confirmed.
+        if self.requires_confirmation or (self.batchable and self.consequential):
             common.append(_CONFIRMATION)
+        if self.batchable:
+            common.append(_BATCH)
         declared = {item.name for item in self.options}
         combined = self.options + tuple(
             item for item in common if item.name not in declared

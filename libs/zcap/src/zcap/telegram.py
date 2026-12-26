@@ -158,8 +158,31 @@ def call(
     payload: dict[str, Any] | None = None,
     *,
     timeout: float = 10,
+    document: tuple[str, bytes] | None = None,
 ) -> Any:
-    """Call one Bot API method and return its ``result``."""
+    """Call one Bot API method and return its ``result``.
+
+    ``document`` is the name and content of a text file to send along.
+    """
+    content_type = "application/json"
+    data = json.dumps(payload or {}).encode()
+    if document is not None:
+        boundary = f"zcap{secrets.token_hex(16)}"
+        content_type = f"multipart/form-data; boundary={boundary}"
+        parts = [
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n'
+            f"{value}\r\n".encode()
+            for key, value in (payload or {}).items()
+        ]
+        name, content = document
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="document"; filename="{name}"\r\n'
+            "Content-Type: text/plain; charset=utf-8\r\n\r\n".encode()
+            + content
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
+        data = b"".join(parts)
     failure = "no valid answer"
     try:
         handlers: list[urllib.request.BaseHandler] = [
@@ -170,8 +193,8 @@ def call(
             handlers.append(urllib.request.HTTPSHandler(context=_tls_context()))
         request = urllib.request.Request(
             f"{api_url}/bot{token}/{method}",
-            data=json.dumps(payload or {}).encode(),
-            headers={"Content-Type": "application/json"},
+            data=data,
+            headers={"Content-Type": content_type},
         )
         opener = urllib.request.build_opener(*handlers)
         with opener.open(request, timeout=timeout) as response:

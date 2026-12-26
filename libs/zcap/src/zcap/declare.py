@@ -414,6 +414,10 @@ class CapabilityDeclaration:
                 hidden_input_argument=hidden_input[0] if hidden_input else None,
                 hidden_input_prompt=hidden_input[1] if hidden_input else None,
                 fixed_args=fixed,
+                batchable=hidden_input is None
+                and onboarding is OnboardingMode.DISABLED
+                and bool(derived_options)
+                and "--batch" not in {option.name for option in derived_options},
             )
             self._operation_ids.add(operation_id)
             self._commands.append(command)

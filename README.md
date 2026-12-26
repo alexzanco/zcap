@@ -18,6 +18,9 @@ no protection against a wrong delete. These tools are built to avoid that:
 - **Safe.** Consequential operations are two-step. The first call, or `--dry-run`,
   returns a preview and a `confirmation_id`. The command runs only when you repeat
   it with `--confirmation-id`. Changing any argument invalidates the id.
+- **One item or a hundred.** Every command takes `--batch FILE`: one preview and one
+  confirmation for all lines, a report of what failed, and the same command continues
+  after a stop. No tool has to build this itself.
 - **Discoverable.** `<tool> --help` is one page with every command, its flags and
   the confirmation rule, so an agent needs no extra prompt text. `<tool>
   agent-context --json` has the same for programs, with schemas.

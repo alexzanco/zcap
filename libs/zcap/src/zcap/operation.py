@@ -360,6 +360,17 @@ class OperationRegistry:
     def names(self) -> list[str]:
         return sorted(self._operations)
 
+    def operation(self, name: str) -> Operation:
+        """Return one registered operation or raise for an unknown name."""
+        if name not in self._operations:
+            raise ZcapError(
+                f"unknown operation {name!r}; valid operations: "
+                f"{', '.join(self.names())}",
+                code="unknown_operation",
+                valid_values=self.names(),
+            )
+        return self._operations[name]
+
     def _record(
         self,
         operation: str,
@@ -395,8 +406,12 @@ class OperationRegistry:
         dry_run: bool,
         confirmation_id: str | None,
         configuration: BaseModel | None = None,
+        decided: Mapping[str, JSONValue] | None = None,
     ) -> dict[str, Any]:
         """Validate, prepare, confirm, dispatch, and audit one operation.
+
+        ``decided`` is set only by a batch, which has already applied the rules
+        file once for all of its lines; it goes into the audit log.
 
         The confirmation id covers ``configuration``. It shows that nothing
         changed since the preview; it is not proof that anyone approved it.
@@ -556,7 +571,9 @@ class OperationRegistry:
             )
 
         matched = operation.requires_confirmation
-        rules = policy.load()
+        rules = policy.load() if decided is None else None
+        if decided:
+            detail = {**detail, **decided}
         if rules is not None:
             # Without a rules file nothing here runs. See docs/approval.md.
             preview = prepared.preview if prepared is not None else None

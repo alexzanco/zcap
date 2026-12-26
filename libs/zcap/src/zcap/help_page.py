@@ -16,6 +16,18 @@ _VALUE_NAMES = {
     "json": "JSON",
     "json-file": "JSON-FILE",
 }
+_BATCH_NOTE = (
+    "Many items: write one JSON object per line into a file, with the flag names as "
+    "keys, and run",
+    "    the command once with --batch FILE. Flags given beside it apply to every "
+    "line. Example line: {example}",
+)
+_BATCH_CHANGES = (
+    "    A batch that changes something first returns one error.preview and one "
+    "error.confirmation_id",
+    "    for all lines; repeat the command with --confirmation-id ID. After a stop, "
+    "the same command continues.",
+)
 _UTILITIES = frozenset({"agent-context", "config", "doctor"})
 _MARKS = {"read": "", "mutation": "  (changes)", "confirmed_mutation": "  (confirm)"}
 
@@ -72,6 +84,22 @@ def _notes(tool: str, commands: Sequence[Command], errors: str) -> list[str]:
             "error.confirmation_id.",
             "    Repeat the identical command with --confirmation-id ID to run it.",
         ]
+    batchable = [command for command in commands if command.batchable]
+    if batchable:
+        option = next(
+            (
+                item
+                for command in batchable
+                for item in command.options
+                if item.required
+            ),
+            batchable[0].options[0],
+        )
+        value = '"..."' if option.value_type in ("string", "path") else "123"
+        example = f'{{"{option.name.removeprefix("--")}": {value}}}'
+        lines += [line.replace("{example}", example) for line in _BATCH_NOTE]
+        if any(command.consequential for command in batchable):
+            lines += _BATCH_CHANGES
     return lines
 
 
