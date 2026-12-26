@@ -11,7 +11,7 @@ packages = ["src/mailctl"]
 
 [project]
 name = "zcap-mailctl"
-version = "0.7.0"
+version = "0.7.1"
 description = "Audited, confirmation-bound Gmail triage capability CLI"
 readme = "SETUP.md"
 license = "MIT"

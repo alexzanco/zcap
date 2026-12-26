@@ -4,15 +4,22 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Before 1.0,
 minor versions may carry breaking changes; these are marked accordingly.
 
-Versions are per-package. `zcap-python` (the `zcap` library) is at `1.0.0rc1`;
-`zcap-mailctl` is at `0.7.0`, `zcap-calctl` and `zcap-taskctl` at `0.6.0`, and
-`zcap-clickupctl` and `zcap-wactl` at `0.4.0`. Entries before 0.6.0 use the old
+Versions are per-package. `zcap-python` (the `zcap` library) is at `1.0.0`;
+`zcap-mailctl` is at `0.7.1`, `zcap-calctl` and `zcap-taskctl` at `0.6.1`, and
+`zcap-clickupctl` and `zcap-wactl` at `0.4.1`. Entries before 0.6.0 use the old
 distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
-The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so the
-tools and the library no longer have to be updated together.
+## zcap-python 1.0.0 / zcap-mailctl 0.7.1 / zcap-calctl 0.6.1 / zcap-taskctl 0.6.1 / zcap-clickupctl 0.4.1 / zcap-wactl 0.4.1 — 2026-12-26
+
+From this version the [Python API](docs/PUBLIC-API.md) and the
+[CLI contract](docs/cli-contract.md#stability-in-1x) stay compatible in 1.x, except for
+what is marked experimental. The tools change only their range of `zcap-python`
+(`>=0.8,<2`), so tools and library no longer have to be updated together.
+
+If you only use the tools: update them and the library, and run `<tool> doctor`. It now
+reports a missing or broken configuration. If you wrote a tool, read the next section.
 
 ### Changed: what a tool author may have to do
 - zcap-python (breaking): An argument named `batch`, `config`, `confirmation_id`,
@@ -40,18 +47,6 @@ tools and the library no longer have to be updated together.
   result to stdout must return it instead.
 - zcap-python: `sys.exit` in a handler is `internal_error` for a read and
   `uncertain_outcome` for a change.
-
-### Fixed
-- zcap-python: Integer `Literal` arguments work, and stay integers in the schemas.
-- zcap-python: A `default_factory` runs for every call, not once at start.
-- zcap-python: `agent-context` works with a `Path` or `date` default.
-- zcap-python: `--all` returns all rows of a `fit_page` result with several lists.
-- zcap-python: A `%` in a description no longer breaks `--help`; `zcap guide` takes a
-  description with several paragraphs; `--help` after flags shows the command.
-- zcap-python: MCP keeps the `required` fields of a JSON argument, takes `5.0` for an
-  integer and refuses a number that is too large.
-- zcap-python: Old `--all` row files are pruned.
-- zcap-python: The help page says that previews go to stdout, as they always did.
 
 ### Added
 - zcap-python (experimental): `<tool> mcp` serves a tool as an MCP server over stdio,
@@ -91,6 +86,11 @@ tools and the library no longer have to be updated together.
   of each command: at once, preview, phone, or refused.
 - zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
   `next_cursor`.
+- zcap-python: The public Python API is listed in `docs/PUBLIC-API.md`, with what
+  stays stable in 1.x. The public modules declare `__all__`, so `from module import *`
+  now takes only the listed names.
+- zcap-python: One exit-code table and the stable parts of the CLI contract are in
+  `docs/cli-contract.md`.
 
 ### Changed
 - zcap-python: `<tool> --help` and `<tool> <group> --help` are one page with every
@@ -101,8 +101,20 @@ tools and the library no longer have to be updated together.
   and the first command words `approval`, `confirm`, `mcp`, `policy` and `setup` are reserved.
 - zcap-python: `assert_agent_context_snapshot` compares only what the tool declares.
   Committed snapshots stay valid.
+- zcap-python: When a result holds NaN or Infinity, the error or warning names the
+  field.
 
 ### Fixed
+- zcap-python: Integer `Literal` arguments work, and stay integers in the schemas.
+- zcap-python: A `default_factory` runs for every call, not once at start.
+- zcap-python: `agent-context` works with a `Path` or `date` default.
+- zcap-python: `--all` returns all rows of a `fit_page` result with several lists.
+- zcap-python: A `%` in a description no longer breaks `--help`; `zcap guide` takes a
+  description with several paragraphs; `--help` after flags shows the command.
+- zcap-python: MCP keeps the `required` fields of a JSON argument, takes `5.0` for an
+  integer and refuses a number that is too large.
+- zcap-python: Old `--all` row files are pruned.
+- zcap-python: The help page says that previews go to stdout, as they always did.
 - zcap-python: `write_config` stores the real value of a `SecretStr` or `SecretBytes`,
   also inside models, lists and dicts, not `**********`. A file that already holds
   the mask is refused with a request to run setup again. The default setup accepts
@@ -118,24 +130,6 @@ tools and the library no longer have to be updated together.
 - zcap-python: When the default setup changes an existing configuration, Enter keeps the
   current value of a field. Before, it dropped optional secrets, went back to schema
   defaults and could store an empty required value.
-
-## zcap-python 1.0.0rc1 — 2026-12-25
-
-The release candidate of 1.0. Nothing in the public API or the CLI contract breaks
-from 0.8. It was not published; 1.0 follows it.
-
-### Added
-- zcap-python: The public Python API is listed in `docs/PUBLIC-API.md`, with what
-  stays stable in 1.x. The public modules declare `__all__`, so `from module import *`
-  now takes only the listed names.
-- zcap-python: One exit-code table and the stable parts of the CLI contract are in
-  `docs/cli-contract.md`.
-
-### Changed
-- zcap-python: When a result holds NaN or Infinity, the error or warning names the
-  field.
-
-### Fixed
 - zcap-python: A project made by `zcap new` passes its own `ruff check` with ruff
   0.15 and 0.17.
 
