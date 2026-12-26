@@ -51,7 +51,7 @@
         "authorize-exchange"
       ],
       "operation": "accounts.authorize-exchange",
-      "description": "Finish protected local Google authorization.",
+      "description": "Finish protected local Google Tasks authorization.",
       "flags": [
         {
           "name": "--config",
@@ -117,7 +117,7 @@
         "authorize-url"
       ],
       "operation": "accounts.authorize-url",
-      "description": "Begin protected local Google authorization.",
+      "description": "Begin protected local Google Tasks authorization.",
       "flags": [
         {
           "name": "--config",
@@ -195,7 +195,7 @@
         "list"
       ],
       "operation": "accounts.list",
-      "description": "List verified Google accounts.",
+      "description": "List verified Google Tasks accounts.",
       "flags": [
         {
           "name": "--config",
