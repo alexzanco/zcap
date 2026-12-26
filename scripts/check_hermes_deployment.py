@@ -57,7 +57,15 @@ def cli_problem(name: str, bin_dir: Path) -> str | None:
     # Configuration names depend on the deployment. Commands and flags do not.
     context["available_configurations"] = ["default"]
     for command in context["commands"]:
-        command["flags"].sort(key=lambda flag: flag["name"])
+        # The library adds --batch, and the ID that a batch of changes needs. The
+        # tools do not declare them, and a tool runs with several library versions.
+        added = {"--batch"}
+        if not command["traits"]["requires_confirmation"]:
+            added.add("--confirmation-id")
+        command["flags"] = sorted(
+            (flag for flag in command["flags"] if flag["name"] not in added),
+            key=lambda flag: flag["name"],
+        )
     context["commands"].sort(key=lambda command: command["path"])
     if context != expected_context:
         return "agent-context differs from the pinned skill's CLI contract"
