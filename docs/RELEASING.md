@@ -17,7 +17,7 @@ validates distributions; it does not publish them automatically.
    the repository root:
 
    ```bash
-   uv sync --all-packages --locked
+   uv sync --all-packages --all-extras --locked
    uv run ruff check .
    uv run pytest -q
    uv build --package zcap-python

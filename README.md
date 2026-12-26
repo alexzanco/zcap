@@ -27,6 +27,8 @@ no protection against a wrong delete. These tools are built to avoid that:
   agent-context --json` has the same for programs, with schemas.
 
 Any agent that can run a subprocess can use these tools. Nothing needs an SDK.
+For agents without a shell, `<tool> mcp` serves the same tool through
+[MCP](docs/mcp.md) (experimental, optional extra).
 
 ## Quickstart
 
@@ -124,7 +126,7 @@ install bare `zcap` or `calctl` from PyPI.
 ## Development
 
 ```bash
-uv sync --all-packages --locked
+uv sync --all-packages --all-extras --locked
 uv run ruff check .
 uv run pytest -q
 ```

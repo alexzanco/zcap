@@ -203,6 +203,7 @@ A check that raises counts as failed under its function name, and the others sti
 - `zcap.delivery`
 - `zcap.help_page`
 - `zcap.invocation`
+- `zcap.mcp_server` (experimental, see [mcp.md](mcp.md))
 - `zcap.policy` (experimental)
 - `zcap.scaffold` (the `zcap` command)
 - `zcap.schema`

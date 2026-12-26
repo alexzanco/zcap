@@ -49,7 +49,7 @@ through its public capability CLI rather than writing the store directly.
 Install the complete workspace, then supply a live Gemini API key:
 
 ```bash
-uv sync --all-packages --locked
+uv sync --all-packages --all-extras --locked
 GEMINI_API_KEY=... uv run python -m zcap_evals
 ```
 

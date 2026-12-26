@@ -44,7 +44,7 @@ the shared testing helper and review the resulting contract diff.
 Run the canonical workflow from the repository root before submitting changes:
 
 ```bash
-uv sync --all-packages --locked
+uv sync --all-packages --all-extras --locked
 uv run ruff check .
 uv run pytest -q
 uv build --package zcap-python

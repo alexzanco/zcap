@@ -692,7 +692,7 @@ The skill must call the capability CLI, never its vendor tool.
 Run the repository's canonical validation from the root:
 
 ```bash
-uv sync --all-packages --locked
+uv sync --all-packages --all-extras --locked
 uv run ruff check .
 uv run pytest -q
 uv build --package zcap-python
