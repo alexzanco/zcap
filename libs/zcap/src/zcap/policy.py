@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import os
 import stat
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -21,6 +22,7 @@ _MAX_BYTES = 65536
 # allow: as the tool declares it, with a preview where it has one. run: at once, without
 # a preview. ask: a person decides on the phone. never: refused.
 Decision = Literal["allow", "run", "ask", "never"]
+Effect = Literal["reads", "changes", "previews", "asks", "refused"]
 
 
 class _Strict(BaseModel):
@@ -82,6 +84,37 @@ def without_preview(tool: str, operation: str, mode: str) -> bool:
     if rules is None or rules.document is None:
         return False
     return rules.decide(tool, operation, mode)[0] != "allow"
+
+
+def effects(
+    tool: str, operations: Iterable[tuple[str, str]]
+) -> dict[str, Effect]:
+    """What a call of each ``(operation, mode)`` does under the rules in force."""
+    rules = load()
+    found: dict[str, Effect] = {}
+    for operation, mode in operations:
+        decision: str = "allow"
+        if rules is not None and rules.document is not None:
+            decision = rules.decide(tool, operation, mode)[0]
+        elif rules is not None and mode != "read":
+            decision = "never"  # an unusable rules file refuses every change
+        if decision in ("ask", "never"):
+            found[operation] = "asks" if decision == "ask" else "refused"
+        elif mode == "read":
+            found[operation] = "reads"
+        elif mode == "confirmed_mutation" and decision == "allow":
+            found[operation] = "previews"
+        else:
+            found[operation] = "changes"
+    return found
+
+
+def rules_in_force(tool: str, commands: Iterable[Any]) -> dict[str, Effect] | None:
+    """What the rules make of the changes of a tool; ``None`` without a rules file."""
+    if load() is None:
+        return None
+    changes = ((item.operation, item.mode) for item in commands if item.consequential)
+    return effects(tool, changes)
 
 
 def account_home() -> Path | None:

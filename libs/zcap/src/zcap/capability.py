@@ -9,6 +9,7 @@ from typing import Any, Literal, NoReturn
 
 from pydantic import BaseModel
 
+from zcap import policy
 from zcap.agent_context import generate_agent_context
 from zcap.audit import is_secret_key
 from zcap.builtins import (
@@ -128,6 +129,7 @@ class Capability(CapabilityDeclaration):
             command=command,
             detail=detail,
             exit_codes=self._outcome_exit_codes,
+            effects=policy.rules_in_force(self.capability, self.all_commands()),
         )
 
     def invoke(self, request: OperationRequest) -> InvocationResult:

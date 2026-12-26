@@ -153,6 +153,13 @@ This is experimental.
 - A command with hidden input is never stored. It has no short confirm.
 - Repeating the full command with `--confirmation-id` works as before.
 
+## One page for several tools: `zcap guide`
+
+`zcap guide mailctl calctl` prints every command of the named tools and the common
+rules once. Put it into the instructions of an agent, for example `AGENTS.md`, and the
+agent needs no `--help` calls. Print it again after an update or a change of the rules
+file. This is experimental.
+
 ## Whole lists: `--all`
 
 A list shows one page of at most 4096 bytes, so a careless call cannot fill the

@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from zcap import envelope
+from zcap import envelope, policy
 from zcap.agent_context import generate_agent_context
 from zcap.commands import Command, Option
 from zcap.doctor import run_doctor
@@ -166,6 +166,7 @@ def dispatch_builtin(
             command=query,
             detail="command" if query is not None else "full" if full else "index",
             exit_codes=exit_codes,
+            effects=policy.rules_in_force(capability, commands),
         )
     if command.path == ("config", "list"):
         return {"configurations": runtime.available_configuration_names()}

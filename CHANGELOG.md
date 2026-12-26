@@ -43,6 +43,10 @@ tools and the library no longer have to be updated together.
   very long list as a file. A page says how much there is.
 - zcap-python (experimental): the rules file has the decision `run`: no preview and no
   confirmation. With `ask`, the caller no longer confirms before the person is asked.
+- zcap-python (experimental): `zcap guide TOOL...` prints one page about several tools
+  for the instructions of an agent.
+- zcap-python (experimental): `--help` and `agent-context` show what the rules file makes
+  of each command: at once, preview, phone, or refused.
 - zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
   `next_cursor`.
 
