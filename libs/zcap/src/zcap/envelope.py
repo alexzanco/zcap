@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import time
+import traceback
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
@@ -33,7 +34,16 @@ STANDARD_EXIT_CODES = {
     "vendor_error": EXIT_VENDOR_ERROR,
     "internal_error": EXIT_INTERNAL_ERROR,
 }
-RESERVED_EXIT_CODES = frozenset(STANDARD_EXIT_CODES.values())
+# Kept for later releases: nothing returns these codes or names yet.
+_FUTURE_EXIT_CODES = {
+    "approval_pending": 5,
+    "approval_denied": 6,
+    "policy_denied": 6,
+    "approval_unavailable": 8,
+}
+RESERVED_EXIT_CODES = frozenset(
+    {*STANDARD_EXIT_CODES.values(), *_FUTURE_EXIT_CODES.values()}
+)
 
 INLINE_LIMIT_BYTES = 4096
 _AUTOMATIC_SPILL = re.compile(r"^[A-Za-z0-9._-]+-[0-9a-f]{12}\.json$")
@@ -46,7 +56,7 @@ _EXIT_CODES = {
     "unknown_operation": EXIT_INVALID_INPUT,
     "idempotency_conflict": EXIT_INVALID_INPUT,
 }
-RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES})
+RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES, *_FUTURE_EXIT_CODES})
 RETRYABLE_CODES = frozenset({"vendor_unavailable"})
 
 
@@ -102,6 +112,35 @@ def fail(
         "operation": operation,
         "error": detail,
     }
+
+
+def debug_traceback(error: BaseException) -> None:
+    """Write one traceback to stderr when a person set ``ZCAP_DEBUG=1``.
+
+    The exception text can hold a secret, so it goes nowhere else.
+    """
+    if os.environ.get("ZCAP_DEBUG") != "1":
+        return
+    try:
+        write(sys.stderr, "".join(traceback.format_exception(error)))
+    except Exception:
+        pass
+
+
+def unexpected(operation: str, error: BaseException) -> dict[str, Any]:
+    """Build the envelope of an exception nobody handled: its type, not its text."""
+    debug_traceback(error)
+    return fail(
+        operation,
+        ZcapError(
+            "internal error",
+            code="internal_error",
+            suggestion=(
+                f"unexpected {type(error).__name__[:80]}; ZCAP_DEBUG=1 writes the "
+                "traceback to stderr. Check the target before repeating a change"
+            ),
+        ),
+    )
 
 
 def exit_code_for_code(code: str) -> int:

@@ -84,8 +84,10 @@ Every `zcap.v3` envelope is at most 4096 bytes inline. Larger results spill to
 digest-named `0o600` files, and the envelope says `spilled: true`. The
 [CLI contract](cli-contract.md) has the rules and the
 [exit codes](cli-contract.md#exit-codes). `doctor` uses the same
-finalization behavior and returns the vendor-unavailable exit when an offline
-dependency check fails; it does not perform live authentication.
+finalization behavior and returns the vendor-unavailable exit when a check fails
+or the selected configuration cannot be loaded. It changes no state. The
+framework itself performs no authentication; a capability's own check may
+receive the configuration and test a login with a read-only call.
 
 ## Operation modes and confirmation
 

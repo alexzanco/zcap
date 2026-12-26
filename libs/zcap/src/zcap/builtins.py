@@ -104,6 +104,18 @@ def error_result(
     )
 
 
+def unexpected_result(
+    capability: str, operation: str, error: Exception
+) -> InvocationResult:
+    """Wrap an exception nobody handled, without its text."""
+    return finalized_result(
+        capability,
+        operation,
+        envelope.unexpected(operation, error),
+        envelope.EXIT_INTERNAL_ERROR,
+    )
+
+
 def dispatch_builtin(
     command: Command,
     arguments: Mapping[str, Any],
@@ -111,9 +123,10 @@ def dispatch_builtin(
     capability: str,
     runtime: CapabilityRuntime,
     commands: Sequence[Command],
-    doctor_checks: Sequence[Callable[[], object]],
+    doctor_checks: Sequence[Callable[..., object]],
     config_projector: Callable[[object], dict[str, object]] | None,
     exit_codes: Mapping[str, int] | None = None,
+    config_name: str = "default",
 ) -> object | None:
     """Dispatch a built-in operation without depending on a transport.
 
@@ -161,7 +174,11 @@ def dispatch_builtin(
             raise ConfigError("configuration summaries are unavailable")
         return runtime.configuration_summary(arguments["name"], config_projector)
     if command.path == ("doctor",):
-        return run_doctor(capability, list(doctor_checks))
+        return run_doctor(
+            capability,
+            list(doctor_checks),
+            configuration=lambda: runtime.configuration(config_name),
+        )
     return None
 
 

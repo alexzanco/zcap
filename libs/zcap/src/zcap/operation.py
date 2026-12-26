@@ -403,6 +403,7 @@ class OperationRegistry:
             )
             detail = _without_hidden(detail, args, operation.hidden_fields)
         except Exception as error:
+            envelope.debug_traceback(error)
             self._record(
                 name,
                 config_name=config_name,
@@ -592,7 +593,8 @@ class OperationRegistry:
                 serialized_result = operation.result_model.model_validate(
                     outcome.result
                 ).model_dump(mode="json", by_alias=True)
-            except Exception:
+            except Exception as error:
+                envelope.debug_traceback(error)
                 if not operation.mutates:
                     try:
                         self._record(
