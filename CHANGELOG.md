@@ -51,6 +51,7 @@ tools and the library no longer have to be updated together.
 - zcap-python: MCP keeps the `required` fields of a JSON argument, takes `5.0` for an
   integer and refuses a number that is too large.
 - zcap-python: Old `--all` row files are pruned.
+- zcap-python: The help page says that previews go to stdout, as they always did.
 
 ### Added
 - zcap-python (experimental): `<tool> mcp` serves a tool as an MCP server over stdio,

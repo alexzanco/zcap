@@ -39,7 +39,7 @@ def _page(name: str) -> str:
 
 def render(pages: dict[str, str]) -> str:
     """Join help pages; a line of rules that several tools share appears once."""
-    parts: list[str] = []
+    parts = ["Each command below is a program of its own. Run it as written."]
     rules: dict[str, None] = {}
     for name, page in pages.items():
         sections = page.split("\n\n")

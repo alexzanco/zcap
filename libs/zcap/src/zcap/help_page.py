@@ -102,7 +102,10 @@ def _notes(
     effects: set[policy.Effect],
     errors: str,
 ) -> list[str]:
-    lines = [f"Prints one JSON object with result, or with error (on {errors})."]
+    # A preview is what the caller asked to see, so it is on stdout like a result.
+    previews = errors == "stderr" and effects & {"changes", "previews"}
+    where = f"on {errors}; previews on stdout" if previews else f"on {errors}"
+    lines = [f"Prints one JSON object with result, or with error ({where})."]
     if any(option.multiple for command in commands for option in command.options):
         lines.append("...: repeat the flag for several values.")
     if any(command.pages for command in commands):
