@@ -42,6 +42,7 @@ The names to start with.
 - `OperationOutcome`: a result with a status and audit detail.
 - `OperationRequest`: the input of one call.
 - `PreparedOperation`: preview, fingerprint and execution of a confirmed mutation.
+- `run_each`: applies one confirmed change to each item and reports what was done.
 - `ZcapError`: base error of an envelope.
 - `ConfigError`: missing or invalid configuration or input.
 - `VendorError`: a vendor tool ran and failed.
@@ -128,6 +129,7 @@ A check that raises counts as failed under its function name, and the others sti
 - `PreparedOperation`: preview, fingerprint and execution of a confirmed mutation.
 - `OperationOutcome`: a result with a status and audit detail.
 - `ExecutionContext`: records checkpoints during execution.
+- `run_each`: applies one confirmed change to each item and reports what was done.
 
 ### `zcap.runtime`
 

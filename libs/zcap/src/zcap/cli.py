@@ -73,9 +73,7 @@ class CapabilityCli:
         self.parser = self._build_parser()
 
     @staticmethod
-    def _kwargs(
-        option: Option, *, suppress_default: bool = False
-    ) -> dict[str, object]:
+    def _kwargs(option: Option, *, suppress_default: bool = False) -> dict[str, object]:
         kwargs: dict[str, object] = {"help": option.description}
         if option.value_type == "boolean":
             kwargs["action"] = "store_true"
@@ -118,6 +116,10 @@ class CapabilityCli:
             )
             if option.multiple:
                 kwargs["action"] = "append"
+                note = "repeat the flag for several values"
+                kwargs["help"] = (
+                    f"{option.description} ({note})" if option.description else note
+                )
         if option.choices and not any("<path>" in choice for choice in option.choices):
             kwargs["choices"] = option.choices
         return kwargs
@@ -158,9 +160,7 @@ class CapabilityCli:
                 leaf_parser.add_argument(
                     option.name,
                     dest=option.destination,
-                    **self._kwargs(
-                        option, suppress_default=option in command.options
-                    ),
+                    **self._kwargs(option, suppress_default=option in command.options),
                 )
             if command.examples:
                 leaf_parser.epilog = f"Example: {command.examples[0]}"

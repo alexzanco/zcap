@@ -6,7 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import uuid4
@@ -63,6 +63,60 @@ class PreparedOperation:
     def __post_init__(self) -> None:
         json.dumps(self.preview, allow_nan=False)
         json.dumps(self.fingerprint, allow_nan=False)
+
+
+def run_each[T](
+    context: ExecutionContext,
+    items: Sequence[T],
+    apply: Callable[[T], JSONValue],
+) -> OperationOutcome:
+    """Apply one confirmed change to each item, in order, and stop at a failure.
+
+    Nothing done yet and the first item fails: its error is raised as usual.
+    Later: the outcome is ``partial``. Its result lists ``done`` (what ``apply``
+    returned), ``failed`` (with ``may_have_been_applied``) and ``not_tried``.
+    Repeated items are refused before the first change, because doing some changes
+    twice is worse than once. Items must be plain JSON values.
+    """
+    encoded = [json.dumps(item, sort_keys=True, allow_nan=False) for item in items]
+    if not encoded or len(encoded) != len(set(encoded)):
+        raise ZcapError(
+            "nothing was changed: the list is empty or names an item twice",
+            code="invalid_input",
+        )
+    done: list[JSONValue] = []
+    for index, item in enumerate(items):
+        try:
+            done.append(apply(item))
+            context.checkpoint("item", {"done": index + 1, "of": len(items)})
+        except Exception as error:
+            if not done:
+                raise
+            envelope.debug_traceback(error)
+            applied = len(done) > index  # only its audit row failed
+            known = isinstance(error, ZcapError)
+            code = error.code if known else "internal_error"
+            certain = not applied and (
+                getattr(error, "not_applied", False)
+                or known
+                and not isinstance(error, UncertainOutcome)
+                and code not in envelope.RETRYABLE_CODES
+            )
+            return OperationOutcome(
+                {
+                    "done": done[:index],
+                    "failed": {
+                        "item": item,
+                        "code": code,
+                        "message": str(error) if known else type(error).__name__,
+                        "may_have_been_applied": not certain,
+                    },
+                    "not_tried": list(items[index + 1 :]),
+                },
+                status="partial",
+                audit_detail={"done": index, "of": len(items)},
+            )
+    return OperationOutcome({"done": done, "failed": None, "not_tried": []})
 
 
 def _empty_audit_detail(_args: BaseModel) -> Mapping[str, JSONValue]:
@@ -716,10 +770,12 @@ class OperationRegistry:
             result["invocation_id"] = invocation_id
         return result
 
+
 __all__ = [
     "Operation",
     "OperationRegistry",
     "PreparedOperation",
+    "run_each",
     "OperationOutcome",
     "ExecutionContext",
 ]
