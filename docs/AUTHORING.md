@@ -54,8 +54,8 @@ The operation exits `0` and emits this real envelope:
 
 `agent-context` describes the operation, flags, return shape, envelope contract,
 [exit codes](cli-contract.md#exit-codes), and `skill://helloctl` knowledge
-pointer. It is the machine-readable
-contract an agent should inspect instead of scraping human help.
+pointer. It is the machine-readable contract for programs. An agent that only wants
+to call the tool needs one page: `helloctl --help`.
 
 No configuration file was needed because every `HelloConfig` field has a default.
 That fallback is in memory: it does not create a file. If any field is required, a

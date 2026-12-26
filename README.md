@@ -13,14 +13,14 @@ no protection against a wrong delete. These tools are built to avoid that:
 
 - **Bounded.** Reads take `--limit` and return a cursor. Results are validated
   models, not raw vendor payloads.
-- **Deterministic.** Pass `--json` and every command prints one JSON envelope
-  (`zcap.v3`) with `ok`, `operation`, `result` and `warnings`. Without `--json`
-  you get plain text. [Exit codes](docs/cli-contract.md#exit-codes) are fixed.
+- **Deterministic.** Every command prints one JSON envelope (`zcap.v3`) with `ok`,
+  `operation`, `result` and `warnings`. `--json` is accepted and changes nothing. [Exit codes](docs/cli-contract.md#exit-codes) are fixed.
 - **Safe.** Consequential operations are two-step. The first call, or `--dry-run`,
   returns a preview and a `confirmation_id`. The command runs only when you repeat
   it with `--confirmation-id`. Changing any argument invalidates the id.
-- **Discoverable.** `<tool> agent-context --json` describes every command, flag
-  and result, so an agent needs no extra prompt text.
+- **Discoverable.** `<tool> --help` is one page with every command, its flags and
+  the confirmation rule, so an agent needs no extra prompt text. `<tool>
+  agent-context --json` has the same for programs, with schemas.
 
 Any agent that can run a subprocess can use these tools. Nothing needs an SDK.
 
