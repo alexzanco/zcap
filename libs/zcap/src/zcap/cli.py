@@ -8,9 +8,9 @@ import json
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import NoReturn
+from typing import Any, NoReturn
 
-from zcap import config, envelope, help_page
+from zcap import batch, config, envelope, help_page
 from zcap.builtins import error_result, unexpected_result
 from zcap.commands import Command, Option
 from zcap.delivery import check_delivery_target, deliver
@@ -71,6 +71,7 @@ class CapabilityCli:
             raise ValueError("duplicate command path")
         self._by_path = {command.path: command for command in self.commands}
         self.parser = self._build_parser()
+        self._batch_parser: _Parser | None = None
 
     @staticmethod
     def _kwargs(option: Option, *, suppress_default: bool = False) -> dict[str, object]:
@@ -124,7 +125,31 @@ class CapabilityCli:
             kwargs["choices"] = option.choices
         return kwargs
 
-    def _build_parser(self) -> _Parser:
+    def _parse(self, arguments: list[str]) -> argparse.Namespace:
+        if not any(item.split("=", 1)[0] == "--batch" for item in arguments):
+            return self.parser.parse_args(arguments)
+        if self._batch_parser is None:
+            help_parsers = self._help_parsers
+            # In a batch, a required flag can come from the lines instead.
+            self._batch_parser = self._build_parser(required=False)
+            self._help_parsers = help_parsers
+        return self._batch_parser.parse_args(arguments)
+
+    @staticmethod
+    def _read_batch(source: str) -> list[dict[str, Any]]:
+        try:
+            if source == "-":
+                raw = sys.stdin.read(batch.MAX_INPUT_BYTES + 1)
+            else:
+                with open(source, encoding="utf-8") as stream:
+                    raw = stream.read(batch.MAX_INPUT_BYTES + 1)
+        except (OSError, UnicodeDecodeError) as error:
+            raise ConfigError(
+                f"cannot read the batch file: {type(error).__name__}"
+            ) from error
+        return batch.parse(raw)
+
+    def _build_parser(self, *, required: bool = True) -> _Parser:
         parser = _Parser(
             prog=self.capability,
             description=self.description,
@@ -157,10 +182,16 @@ class CapabilityCli:
                 parent = current
             assert leaf_parser is not None
             for option in command.all_options:
+                relaxed = {"required": False} if option.required else {}
                 leaf_parser.add_argument(
                     option.name,
                     dest=option.destination,
-                    **self._kwargs(option, suppress_default=option in command.options),
+                    **{
+                        **self._kwargs(
+                            option, suppress_default=option in command.options
+                        ),
+                        **({} if required else relaxed),
+                    },
                 )
             if command.examples:
                 leaf_parser.epilog = f"Example: {command.examples[0]}"
@@ -258,7 +289,7 @@ class CapabilityCli:
                         errors="stdout" if self.errors_to_stdout else "stderr",
                     ),
                 )
-            parsed = self.parser.parse_args(arguments)
+            parsed = self._parse(arguments)
             command: Command | None = getattr(parsed, "_declared_command", None)
             if command is None:
                 raise _ParseError(
@@ -289,13 +320,26 @@ class CapabilityCli:
                             f"{self.capability} {' '.join(command.path)} --help"
                         ),
                     ) from error
+            confirmation_id = getattr(parsed, "confirmation_id", None)
+            source = getattr(parsed, "batch", None) if command.batchable else None
+            if (
+                confirmation_id is not None
+                and source is None
+                and command.consequential
+                and not command.requires_confirmation
+            ):
+                raise _ParseError(
+                    f"{' '.join(command.path)} takes --confirmation-id only with "
+                    "--batch"
+                )
             result = self._invoke_operation(
                 OperationRequest(
                     operation=command.operation,
                     raw_args=raw_args,
                     config_name=getattr(parsed, "config", "default"),
                     dry_run=getattr(parsed, "dry_run", False),
-                    confirmation_id=getattr(parsed, "confirmation_id", None),
+                    confirmation_id=confirmation_id,
+                    batch=self._read_batch(source) if source is not None else None,
                     command_path=command.path,
                 )
             )

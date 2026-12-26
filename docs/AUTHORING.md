@@ -241,6 +241,33 @@ holds 4096 characters, so keep the rows short and limit the list; a list that do
 not fit is refused, never cut. If an item fails after others are done, the outcome is
 `partial` with `done`, `failed` and `not_tried`.
 
+### A whole file of calls: `--batch`
+
+You write a command for one item. Every command with arguments also takes
+`--batch FILE`, and you write nothing for it:
+
+```bash
+cat labels.jsonl
+{"id": "m1", "label": "invoice"}
+{"id": "m2", "label": "travel"}
+
+mailbox messages update --batch labels.jsonl                        # preview of all lines
+mailbox messages update --batch labels.jsonl --confirmation-id ID   # runs them
+```
+
+Each line is one ordinary call of your function, with your validation, preview and
+audit row. What the caller sees is in
+[the contract](cli-contract.md#batches). Two things help a batch:
+
+- Raise `ZcapError(..., code="not_found")` or another definite error when only this
+  item is wrong. The batch goes on with the next line. After `vendor_unavailable` or
+  `uncertain_outcome` it stops.
+- Return little. The results of all lines share one answer; a longer one goes to a file.
+
+A batch makes one call to the service per line. If the service has its own call for
+many items, a list argument with one request (see above) is faster. A command with a
+hidden prompt has no `--batch`.
+
 ### A change that was certainly not applied
 
 Say so with `not_applied=True`:

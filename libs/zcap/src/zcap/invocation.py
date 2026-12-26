@@ -88,6 +88,52 @@ def _normalize_command_arguments(
     return normalized
 
 
+def _batch_arguments(
+    command: Command | None, request: OperationRequest
+) -> list[dict[str, Any]]:
+    """Add the shared arguments to every item and normalize its names."""
+    assert request.batch is not None
+    items: list[dict[str, Any]] = []
+    for number, item in enumerate(request.batch, start=1):
+        if command is None:
+            items.append({**request.raw_args, **item})
+            continue
+        names = {
+            name: option.destination
+            for option in command.options
+            for name in (
+                option.name.removeprefix("--"),
+                option.name.removeprefix("--").replace("-", "_"),
+                option.destination,
+            )
+        }
+        arguments = dict(request.raw_args)
+        for key, value in item.items():
+            name = names.get(str(key).removeprefix("--"))
+            if name is None:
+                raise ConfigError(
+                    f"nothing has run: line {number} has the unknown key {key!r}",
+                    valid_values=sorted(
+                        option.name.removeprefix("--") for option in command.options
+                    ),
+                )
+            arguments[name] = value
+        for option in command.options:
+            value = arguments.get(option.destination)
+            if option.multiple and value is not None and not isinstance(value, list):
+                value = arguments[option.destination] = [value]
+            if option.value_type == "string":
+                # an ID is often written as a number; a flag would take it as text
+                if type(value) is int:
+                    arguments[option.destination] = str(value)
+                elif option.multiple and isinstance(value, list):
+                    arguments[option.destination] = [
+                        str(entry) if type(entry) is int else entry for entry in value
+                    ]
+        items.append(_normalize_command_arguments(command, arguments))
+    return items
+
+
 def resolve_request(
     request: OperationRequest,
     *,
@@ -107,6 +153,12 @@ def resolve_request(
     elif request.operation in builtin_models:
         command = canonical_commands[request.operation]
 
+    if request.batch is not None:
+        if request.operation in builtin_models:
+            raise ConfigError(f"{request.operation} cannot run as a batch")
+        request = replace(
+            request, batch=_batch_arguments(command, request), raw_args={}
+        )
     raw_args = (
         _normalize_command_arguments(command, request.raw_args)
         if command is not None

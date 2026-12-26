@@ -27,6 +27,7 @@ class FakeTelegram:
         self.calls: list[str] = []
         self.payloads: list[dict] = []
         self.failing: set[str] = set()
+        self.documents: list[str] = []
         self._next_update = 1
         self._lock = threading.Lock()
         fake = self
@@ -63,7 +64,10 @@ class FakeTelegram:
                     self._reply(401, {"ok": False})
                     return
                 method = parts.path.removeprefix(prefix)
-                payload = json.loads(body or b"{}")
+                if method == "sendDocument":
+                    payload = {"document": body.decode()}
+                else:
+                    payload = json.loads(body or b"{}")
                 status, answer = fake.handle(method, payload)
                 self._reply(status, answer)
 
@@ -90,6 +94,9 @@ class FakeTelegram:
                 message = {**payload, "message_id": len(self.messages) + 1}
                 self.messages.append(message)
                 return 200, {"ok": True, "result": message}
+            if method == "sendDocument":
+                self.documents.append(payload["document"])
+                return 200, {"ok": True, "result": {"message_id": 5000}}
             if method == "getUpdates":
                 offset = payload.get("offset")
                 if offset is not None:

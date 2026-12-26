@@ -32,6 +32,11 @@ tools and the library no longer have to be updated together.
 - zcap-python: `run_each` applies one confirmed change to a list of items, so a person
   confirms or approves the list once. A failure in the middle gives `partial` with what
   was done, what failed and what was not tried. `--help` says which flags repeat.
+- zcap-python (experimental): Every command with arguments takes `--batch FILE`, one
+  JSON object per line. All lines are checked first, a change needs one confirmation or
+  phone approval for all of them, a failed line does not stop the others, and the same
+  command continues after a stop without repeating a finished line. Tools need no new
+  code. See [the contract](docs/cli-contract.md#batches).
 - zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
   `next_cursor`.
 

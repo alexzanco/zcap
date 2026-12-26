@@ -131,6 +131,31 @@ after a mutation may have completed, the envelope remains process success with
 `status: "partial"`, its invocation ID, content-free result data, and a warning
 that the mutation must not be retried automatically.
 
+## Batches
+
+`--batch FILE` runs one command once per line of a file (`-` reads stdin). This is
+experimental.
+
+- The file holds one JSON object per line, or one JSON array of objects. The keys are
+  the flag names. Flags beside `--batch` apply to every line. The limits are 1000
+  lines and 10 MB.
+- All lines are checked first. One wrong line, an unknown key, or the same change
+  twice refuses the whole batch, and nothing runs.
+- A batch that changes something always takes two calls, also for a command that needs
+  no confirmation alone. The first returns one `error.preview` and one
+  `error.confirmation_id` for all lines. The second runs exactly the lines that were
+  previewed. The ID is valid for 24 hours. A batch that only reads takes one call.
+- A definite error of one line (for example `not_found`) does not stop the others.
+  When the service is unavailable or the outcome of a line is unclear, the batch stops.
+- The result counts `total`, `done`, `failed` and `not_tried`, and lists `failures`
+  with their line numbers. `status` is `partial` if a line did not succeed; the exit
+  code is still 0. Longer results are in the file `result.path`.
+- Every line is written to a journal before and after it runs. After a stop, the
+  identical command continues. It repeats failed and untried lines, and never a line
+  that is done. A line that was running when the process died is `unclear` and is not
+  repeated: check it at the service.
+- With [approval rules](approval.md), a person approves the whole batch once.
+
 ## Doctor
 
 `<tool> doctor [--config NAME]` changes nothing. It exits 7 when a check fails or
