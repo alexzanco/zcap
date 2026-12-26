@@ -15,6 +15,9 @@ The next releases of the tools allow `zcap-python` 0.8 to 1.x (`>=0.8,<2`), so t
 tools and the library no longer have to be updated together.
 
 ### Added
+- zcap-python (experimental): `<tool> mcp` serves a tool as an MCP server over stdio,
+  with the same previews, rules, approval and audit log. It needs the new extra
+  `zcap-python[mcp]`. See [docs/mcp.md](docs/mcp.md).
 - zcap-python (experimental): A rules file can make an operation `allow`, `ask` or
   `never`. With `ask`, a person approves it on their phone through Telegram;
   `zcap approval setup` and `zcap approval test` set that up. It stops a careless

@@ -10,7 +10,7 @@ You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/alexzanco/zcap.git
 cd zcap
-uv sync --all-packages --locked
+uv sync --all-packages --all-extras --locked
 ```
 
 ## Checks
