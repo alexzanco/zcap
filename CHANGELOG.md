@@ -36,6 +36,9 @@ tools and the library no longer have to be updated together.
   `next_cursor`.
 
 ### Changed
+- zcap-python: `<tool> --help` and `<tool> <group> --help` are one page with every
+  command, its flags and the confirmation rule. Agents needed three to four calls to
+  learn a tool before.
 - zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
   `approval_pending`, `approval_denied`, `policy_denied` and `approval_unavailable`,
   and the first command words `approval`, `mcp`, `policy` and `setup` are reserved.
