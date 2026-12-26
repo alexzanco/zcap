@@ -495,7 +495,7 @@ class OperationRegistry:
                 f"invalid audit detail for {name}", code="invalid_audit_detail"
             ) from error
 
-        invocation_id = str(uuid4())
+        invocation_id = uuid4().hex[:16]
         digest = (
             _configuration_digest(configuration)
             if operation.requires_confirmation and configuration is not None

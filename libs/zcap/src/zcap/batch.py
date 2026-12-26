@@ -34,6 +34,7 @@ MAX_INPUT_BYTES = 10 * 1024 * 1024
 _PLAN_SECONDS = 24 * 3600
 _KEEP_SECONDS = 30 * 24 * 3600
 _INLINE_BYTES = 2200
+_READ_INLINE_BYTES = 12_000
 _SHOWN_FAILURES = 10
 _ID = re.compile(r"[a-z2-7]{52}")
 
@@ -281,12 +282,15 @@ def _gate(
 
 
 def _results(
-    summary: dict[str, Any], rows: Sequence[dict[str, Any]], path: Callable[[], Path]
+    summary: dict[str, Any],
+    rows: Sequence[dict[str, Any]],
+    path: Callable[[], Path],
+    limit: int = _INLINE_BYTES,
 ) -> None:
     """Put small results inline, large ones into a file."""
     if not rows:
         return
-    if _size(rows) <= _INLINE_BYTES:
+    if _size(rows) <= limit:
         summary["results"] = list(rows)
         return
     summary["results_file"] = str(path())
@@ -368,7 +372,7 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
         create_file(path, text)
         return path
 
-    _results(summary, rows, write)
+    _results(summary, rows, write, _READ_INLINE_BYTES)
     result = envelope.ok(
         operation.name, summary, warnings=list(dict.fromkeys(warnings))[:3]
     )

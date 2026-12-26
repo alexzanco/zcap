@@ -48,6 +48,9 @@ RESERVED_EXIT_CODES = frozenset(
 )
 
 INLINE_LIMIT_BYTES = 4096
+# For a read that is not a paged list: the caller asked for this one thing, and a
+# file would only cost it a second call.
+ITEM_LIMIT_BYTES = 16_000
 _AUTOMATIC_SPILL = re.compile(
     r"^[A-Za-z0-9._-]+(-[0-9a-f]{12}\.json|-all-[0-9a-f]{16}\.jsonl)$"
 )
@@ -438,8 +441,11 @@ def _bounded(
     *,
     spill_dir: Path | Callable[[], Path],
     name_hint: str,
+    limit: int,
 ) -> dict[str, Any]:
-    if len(_encoded(finalized)) <= INLINE_LIMIT_BYTES:
+    if not finalized.get("ok"):
+        limit = INLINE_LIMIT_BYTES
+    if len(_encoded(finalized)) <= limit:
         return finalized
     if callable(spill_dir):
         spill_dir = spill_dir()
@@ -522,6 +528,7 @@ def finalize(
     *,
     spill_dir: Path | Callable[[], Path],
     name_hint: str,
+    limit: int = INLINE_LIMIT_BYTES,
 ) -> dict[str, Any]:
     """Version and bound one complete envelope for process output.
 
@@ -529,11 +536,14 @@ def finalize(
     for a private file instead of the value itself; see :func:`read_result`.
     Never raises: a finished change must not turn into a failure here. Pass
     ``spill_dir`` as a callable when finding the folder can itself fail; it is
-    called only if something has to spill, inside that protection.
+    called only if something has to spill, inside that protection. ``limit`` is for a
+    success only; an error has the normal one.
     """
     completed = complete(payload)
     try:
-        return _bounded(dict(completed), spill_dir=spill_dir, name_hint=name_hint)
+        return _bounded(
+            dict(completed), spill_dir=spill_dir, name_hint=name_hint, limit=limit
+        )
     except Exception:
         return _without_payload(completed, "could not be stored")
 

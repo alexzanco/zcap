@@ -11,7 +11,8 @@ versions. Successful data, confirmation-required artifacts, and dry-run
 previews go to stdout. Invalid input, vendor failures, and internal diagnostics
 go to stderr. A tool may choose to write these errors to stdout instead
 (`errors_to_stdout=True`); exit codes and envelopes do not change. Every complete
-inline envelope is at most 4096 bytes.
+inline envelope is at most 4096 bytes. The answer of a read that is not a paged list
+may have 16000 bytes: the caller asked for that one thing.
 
 Every data command accepts the exact, idempotent `--json` flag and
 `--deliver stdout|file:<path>`. JSON is the only v1 data format. File delivery
@@ -178,7 +179,7 @@ caller's context. The `hint` says how many rows there are at least and how large
 are. On a paged command with a cursor, `--all` returns every row in one call, unless the
 tool has its own `all` argument:
 
-- up to 24000 bytes inline, the one exception to the inline bound above;
+- up to 24000 bytes inline;
 - more than that as `first_items`, `total` and `all_rows_file`, a private file with
   one JSON object per line;
 - with `truncated: true` and a warning if a later page failed.
@@ -209,7 +210,8 @@ experimental.
   When the service is unavailable or the outcome of a line is unclear, the batch stops.
 - The result counts `total`, `done`, `failed` and `not_tried`, and lists `failures`
   with their line numbers. `status` is `partial` if a line did not succeed; the exit
-  code is still 0. Longer results are in the file `result.path`.
+  code is still 0. Longer results are in the file `result.results_file`: more than about
+  2 KB for a change, 12 KB for a read.
 - Every line is written to a journal before and after it runs. After a stop, the
   identical command continues. It repeats failed and untried lines, and never a line
   that is done. A line that was running when the process died is `unclear` and is not

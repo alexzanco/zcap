@@ -110,7 +110,8 @@ A check that raises counts as failed under its function name, and the others sti
 ### `zcap.envelope`
 
 - `CONTRACT`: the envelope version, `zcap.v3`.
-- `INLINE_LIMIT_BYTES`: the largest inline envelope.
+- `INLINE_LIMIT_BYTES`: the largest inline envelope, except for a read that is not a
+  paged list.
 - `STANDARD_EXIT_CODES`: the exit codes by name.
 - `ok`: builds a success envelope.
 - `fail`: builds an error envelope.
