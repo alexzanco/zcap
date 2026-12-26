@@ -445,7 +445,8 @@ envelope finalizer.
 
 ### Large output and lists
 
-An envelope is at most 4096 bytes. A larger one gets `spilled: true` and points
+An envelope is at most 4096 bytes, and 16000 for a read that is not declared
+`paginated=True`. A larger one gets `spilled: true` and points
 to a private file, kept for at least 7 days:
 
 - Success: the whole `result` is replaced by `{path, hash, bytes}`. Every field

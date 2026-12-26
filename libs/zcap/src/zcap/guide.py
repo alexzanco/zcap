@@ -9,7 +9,7 @@ import sys
 from collections.abc import Sequence
 
 _NAME = re.compile(r"[a-z][a-z0-9_-]*")
-_EXAMPLE = re.compile(r"(one line per item with its flags): \{.*\}$")
+_EXAMPLE = re.compile(r"(one JSON line per item with its flags): \{.*\}$")
 
 
 _LIST = re.compile(r"(All commands:|Commands \()")
@@ -58,7 +58,7 @@ def render(pages: dict[str, str]) -> str:
             after += 1
         for line in "\n".join(sections[after:]).splitlines():
             line = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", "TOOL", line)
-            rules[_EXAMPLE.sub(r"\1 as JSON", line)] = None
+            rules[_EXAMPLE.sub(r"\1.", line)] = None
     return "\n\n".join([*parts, "\n".join(["For all of them:", *rules])]) + "\n"
 
 

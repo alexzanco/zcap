@@ -93,6 +93,11 @@ reports a missing or broken configuration. If you wrote a tool, read the next se
   `docs/cli-contract.md`.
 
 ### Changed
+- zcap-python: A read that is not a paged list returns up to 16000 bytes inline, and a
+  batch of reads up to 12 KB of results. Before, a text file of 5 KB came as a path, so an
+  agent needed a second call. Paged lists and changes keep the bound of 4096 bytes.
+- zcap-python: `--help` and `zcap guide` tell an agent to use `--batch` from three items on.
+- zcap-python: `invocation_id` has 16 characters instead of 36.
 - zcap-python: `<tool> --help` and `<tool> <group> --help` are one page with every
   command, its flags and the confirmation rule. Agents needed three to four calls to
   learn a tool before.

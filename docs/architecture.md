@@ -80,7 +80,8 @@ delegates execution to that facade; embedding transports use the same seam.
 `0o600`; `write_config` serializes first, writes and fsyncs a unique private sibling,
 then atomically replaces the selected YAML file. State directories are `0o700`.
 
-Every `zcap.v3` envelope is at most 4096 bytes inline. Larger results spill to
+Every `zcap.v3` envelope is at most 4096 bytes inline, a read that is not a paged list
+16000. Larger results spill to
 digest-named `0o600` files, and the envelope says `spilled: true`. The
 [CLI contract](cli-contract.md) has the rules and the
 [exit codes](cli-contract.md#exit-codes). `doctor` uses the same

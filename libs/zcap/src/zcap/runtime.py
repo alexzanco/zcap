@@ -47,6 +47,8 @@ class OperationRequest:
     command_path: tuple[str, ...] | None = None
     # One set of arguments per item. ``raw_args`` then holds what they share.
     batch: Sequence[Mapping[str, Any]] | None = None
+    # The largest successful envelope that is not moved to a file.
+    inline_bytes: int = envelope.INLINE_LIMIT_BYTES
 
 
 @dataclass(frozen=True)
@@ -60,7 +62,11 @@ class InvocationResult:
 
 
 def finalized_result(
-    capability: str, name_hint: str, response: dict[str, Any], exit_code: int
+    capability: str,
+    name_hint: str,
+    response: dict[str, Any],
+    exit_code: int,
+    inline_bytes: int = envelope.INLINE_LIMIT_BYTES,
 ) -> InvocationResult:
     """Finalize one response and keep the exit code consistent with it."""
     unbounded = envelope.complete(response)
@@ -69,6 +75,7 @@ def finalized_result(
         # Lazy: creating the state folder can fail after a change has run.
         spill_dir=lambda: config.state_dir(capability) / "results",
         name_hint=name_hint,
+        limit=inline_bytes,
     )
     if response.get("ok") and not finalized["ok"]:
         exit_code = envelope.EXIT_INTERNAL_ERROR
@@ -162,7 +169,11 @@ class CapabilityRuntime:
             exit_code = envelope.EXIT_INTERNAL_ERROR
 
         return finalized_result(
-            self._capability, request.operation, response, exit_code
+            self._capability,
+            request.operation,
+            response,
+            exit_code,
+            request.inline_bytes,
         )
 
     def available_configuration_names(self) -> list[str]:

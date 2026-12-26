@@ -106,13 +106,6 @@ def _notes(
     previews = errors == "stderr" and effects & {"changes", "previews"}
     where = f"on {errors}; previews on stdout" if previews else f"on {errors}"
     lines = [f"Prints one JSON object with result, or with error ({where})."]
-    if any(option.multiple for command in commands for option in command.options):
-        lines.append("...: repeat the flag for several values.")
-    if any(command.pages for command in commands):
-        lines.append("Lists show a page. --all returns every row in one call.")
-    elif any(command.paginated for command in commands):
-        lines.append("Lists show a page. Repeat with --cursor NEXT_CURSOR.")
-    lines += _effect_notes(tool, effects)
     batchable = [command for command in commands if command.batchable]
     if batchable:
         option = next(
@@ -127,8 +120,16 @@ def _notes(
         value = _placeholder(option)
         example = f'{{"{option.name.removeprefix("--")}": {value}}}'
         lines.append(
-            f"Many items: --batch FILE, one line per item with its flags: {example}"
+            "3 or more items: one call with --batch FILE (- is stdin), not one call "
+            f"per item. FILE has one JSON line per item with its flags: {example}"
         )
+    if any(option.multiple for command in commands for option in command.options):
+        lines.append("...: repeat the flag for several values.")
+    if any(command.pages for command in commands):
+        lines.append("Lists show a page. --all returns every row in one call.")
+    elif any(command.paginated for command in commands):
+        lines.append("Lists show a page. Repeat with --cursor NEXT_CURSOR.")
+    lines += _effect_notes(tool, effects)
     return lines
 
 

@@ -9,7 +9,7 @@ import os
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, NoReturn
 
 from zcap import batch, config, envelope, help_page, pages, pending
@@ -478,6 +478,8 @@ class CapabilityCli:
             return pages.collect(
                 self.capability, self._invoke_operation, command, request
             )
+        if command.mode == "read" and (request.batch or not command.paginated):
+            request = replace(request, inline_bytes=envelope.ITEM_LIMIT_BYTES)
         return self._offer_confirm(
             command, request, self._invoke_operation(request), phrase=phrase
         )
