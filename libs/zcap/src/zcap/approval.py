@@ -258,7 +258,7 @@ def render_batch(
             _shown(argument, secret_values),
             None if row is None else _shown(row, secret_values),
         )
-        for argument, row in zip(batch.arguments, batch.rows, strict=False)
+        for argument, row in zip(batch.arguments, batch.rows, strict=True)
     ]
     view = compact(rows)
 

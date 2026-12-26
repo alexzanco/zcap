@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from zcap import (  # noqa: E402
     Capability,
     OperationOutcome,
     PreparedOperation,
+    ZcapError,
     approval,
     batch,
     pending,
@@ -28,6 +30,7 @@ from zcap import (  # noqa: E402
 
 class Config(BaseModel):
     base: HttpUrl = HttpUrl("https://example.com/")
+    match: re.Pattern = re.compile("x")
 
 
 class Tool:
@@ -39,6 +42,10 @@ class Tool:
         @self.capability.confirmed_mutation
         def items_delete(id: str, purge: bool = False):
             """Delete one item."""
+            if id == "gone":
+                raise ZcapError("there is no such item", code="not_found")
+            if id == "exits" and self.ran:
+                raise SystemExit(0)
 
             def execute(_):
                 self.ran.append(id)
@@ -135,6 +142,27 @@ def test_the_phone_shows_arguments_that_the_preview_leaves_out(phone, tmp_path) 
     text = phone.messages[-1]["text"]
     assert '1. {"id": "1", "title": "Item 1", "arguments": {"purge": true}}' in text
     assert '2. {"id": "2", "title": "Item 2", "arguments": {"purge": false}}' in text
+
+
+def test_the_phone_shows_each_line_with_its_own_arguments(phone, tmp_path) -> None:
+    _rules("default: {confirmed_mutation: ask}")
+    lines = [("gone", False), ("keep", False), ("victim", True)]
+    path = tmp_path / "lines.jsonl"
+    path.write_text(
+        "".join(json.dumps({"id": i, "purge": purge}) + "\n" for i, purge in lines)
+    )
+    tool = Tool()
+    assert tool("items", "delete", "--batch", str(path))[0] == 5
+    text = phone.messages[-1]["text"]
+    assert "items: 2\n" in text and "gone" not in text
+    assert '{"id": "keep", "title": "Item keep", "arguments": {"purge": false}}' in text
+    assert (
+        '{"id": "victim", "title": "Item victim", "arguments": {"purge": true}}' in text
+    )
+    phone.press("approve")
+    code, out = tool("items", "delete", "--batch", str(path))
+    assert (code, out["result"]["done"], out["result"]["failed"]) == (0, 2, 1)
+    assert tool.ran == ["keep", "victim"]
 
 
 def test_another_bot_starts_with_its_own_update_number(phone) -> None:
@@ -263,3 +291,16 @@ def test_a_line_whose_end_was_not_recorded_is_not_run_again(
     code, out = tool("confirm", identity)
     assert code == 0 and out["result"]["unclear_total"] == 1
     assert tool.ran == ["a", "b"]
+
+
+def test_a_read_batch_works_with_any_configuration_type(tmp_path) -> None:
+    path = tmp_path / "lines.jsonl"
+    path.write_text('{"id": "1"}\n')
+    assert Tool()("items", "get", "--batch", str(path))[0] == 0
+
+
+def test_an_exit_in_a_later_line_keeps_the_report(tmp_path) -> None:
+    tool = Tool()
+    code, out = tool("confirm", tool.delete(tmp_path, "a", "exits"))
+    assert (code, out["status"], out["result"]["done"]) == (0, "partial", 1)
+    assert tool.ran == ["a"]

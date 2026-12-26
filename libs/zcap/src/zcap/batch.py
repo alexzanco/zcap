@@ -27,6 +27,7 @@ from pydantic import BaseModel, ValidationError
 
 from zcap import approval, config, envelope, policy
 from zcap.errors import UncertainOutcome, ZcapError
+from zcap.operation import _configuration_digest
 
 MAX_LINES = 1000
 MAX_INPUT_BYTES = 10 * 1024 * 1024
@@ -82,6 +83,10 @@ def _digest(value: object) -> str:
     ).encode("utf-8", "surrogatepass")
     # The alphabet of a confirmation id: safe as an argument and as a file name.
     return base64.b32encode(hashlib.sha256(canonical).digest()).decode()[:52].lower()
+
+
+def _configured(configuration: BaseModel | None) -> str:
+    return "" if configuration is None else _configuration_digest(configuration)
 
 
 def compact(rows: Sequence[Any]) -> dict[str, Any]:
@@ -222,7 +227,7 @@ def _call(
     """Run one line. Returns its envelope or its failure."""
     try:
         response = invoke(**arguments)
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         envelope.debug_traceback(error)
         known = isinstance(error, ZcapError)
         code = error.code if known else "internal_error"
@@ -319,7 +324,7 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
         operation,
         arguments=arguments,
         shown=[None] * len(items),
-        artifact=_digest(["read", approval.exact(options["configuration"])]),
+        artifact=_digest(["read", _configured(options["configuration"])]),
         config_name=options["config_name"],
         configuration=options["configuration"],
     )
@@ -417,7 +422,7 @@ def _plan(
         "capability": registry.capability,
         "operation": operation.name,
         "config_name": options["config_name"],
-        "configuration": _digest(approval.exact(options["configuration"])),
+        "configuration": _configured(options["configuration"]),
         "total": len(items),
         "created": time.time(),
         # Two previews of the same list are two batches: each can run once.
@@ -482,8 +487,7 @@ def _stored_plan(
             plan["capability"] == registry.capability
             and plan["operation"] == operation.name
             and plan["config_name"] == options["config_name"]
-            and plan["configuration"]
-            == _digest(approval.exact(options["configuration"]))
+            and plan["configuration"] == _configured(options["configuration"])
             and plan["total"] == len(arguments)
             and time.time() - plan["created"] < _PLAN_SECONDS
             and all(
@@ -524,7 +528,8 @@ def _run(
             decided = _gate(
                 registry,
                 operation,
-                arguments=arguments,
+                # Only what can run, so that each preview meets its own arguments.
+                arguments=[arguments[item["line"] - 1] for item in plan["items"]],
                 shown=[item["preview"] for item in plan["items"]],
                 artifact=identity,
                 config_name=options["config_name"],
@@ -659,7 +664,7 @@ def _direct(registry: Any, operation: Any, arguments, items, options) -> dict[st
         [
             operation.name,
             options["config_name"],
-            approval.exact(options["configuration"]),
+            _configured(options["configuration"]),
             [approval.exact(value) for value in arguments],
         ]
     )
