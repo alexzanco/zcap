@@ -194,6 +194,9 @@ A check that raises counts as failed under its function name, and the others sti
 - `zcap.agent_context`
 - `zcap.approval` (experimental, see [approval.md](approval.md))
 - `zcap.batch` (experimental)
+- `zcap.pages` (experimental)
+- `zcap.pending` (experimental)
+- `zcap.guide` (experimental)
 - `zcap.builtins`
 - `zcap.capability` (import `Capability` from `zcap`)
 - `zcap.commands` (import `Command` and `Option` from `zcap.cli`)

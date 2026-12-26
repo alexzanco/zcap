@@ -131,6 +131,48 @@ after a mutation may have completed, the envelope remains process success with
 `status: "partial"`, its invocation ID, content-free result data, and a warning
 that the mutation must not be retried automatically.
 
+## The short confirm
+
+A preview names a short command in `error.confirm`, or in `result.confirm` after
+`--dry-run`:
+
+```bash
+mailctl confirm K7Q2M4XA            # runs exactly what was previewed
+mailctl confirm K7Q2M4XA B3NCV2TD   # several, in this order
+```
+
+This is experimental.
+
+- The preview keeps the command in a private file in the state directory for 24
+  hours. Its content is removed when it runs.
+- An ID runs once. It stays valid only after an error that proves that nothing was
+  sent, while a person has not answered yet, or for a batch that is not finished.
+- If anything changed since the preview, nothing runs, and the answer is a new preview
+  with a new ID.
+- Several IDs stop at the first problem. `not_run` lists the IDs that were not reached.
+- A command with hidden input is never stored. It has no short confirm.
+- Repeating the full command with `--confirmation-id` works as before.
+
+## One page for several tools: `zcap guide`
+
+`zcap guide mailctl calctl` prints every command of the named tools and the common
+rules once. Put it into the instructions of an agent, for example `AGENTS.md`, and the
+agent needs no `--help` calls. Print it again after an update or a change of the rules
+file. This is experimental.
+
+## Whole lists: `--all`
+
+A list shows one page of at most 4096 bytes, so a careless call cannot fill the
+caller's context. The `hint` says how many rows there are at least and how large they
+are. On a paged command with a cursor, `--all` returns every row in one call:
+
+- up to 24000 bytes inline, the one exception to the inline bound above;
+- more than that as `first_items`, `total` and `all_rows_file`, a private file with
+  one JSON object per line;
+- with `truncated: true` and a warning if a later page failed.
+
+This is experimental.
+
 ## Batches
 
 `--batch FILE` runs one command once per line of a file (`-` reads stdin). This is
@@ -144,7 +186,8 @@ experimental.
 - A batch that changes something always takes two calls, also for a command that needs
   no confirmation alone. The first returns one `error.preview` and one
   `error.confirmation_id` for all lines. The second runs exactly the lines that were
-  previewed. The ID is valid for 24 hours. A batch that only reads takes one call.
+  previewed. The ID is valid for 24 hours. A batch that only reads takes one call, and so does a
+  change that the [rules file](approval.md#the-rules-file) lets run without a preview.
 - A definite error of one line (for example `not_found`) does not stop the others.
   When the service is unavailable or the outcome of a line is unclear, the batch stops.
 - The result counts `total`, `done`, `failed` and `not_tried`, and lists `failures`

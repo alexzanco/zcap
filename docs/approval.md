@@ -10,7 +10,7 @@ may change in any release.
 ## What it does and does not stop
 
 **It stops a careless agent**: one that uses the tool as offered, previews a
-change and then sends the confirmation ID itself.
+change and then confirms it itself.
 
 **It does not stop an agent that works around it.** An agent that runs as the
 same user as the tool can:
@@ -59,7 +59,21 @@ rules:                                                          # first match wi
   - {tool: examplectl, operation: drafts.create, decision: allow}
 ```
 
-- `decision` is `allow`, `ask` or `never`.
+- `decision` is one of these:
+
+  | Decision | What happens |
+  | --- | --- |
+  | `run` | It runs at once, without a preview. |
+  | `allow` | It runs as the tool declares it: with a preview and a confirmation by the caller, where the tool has them. |
+  | `ask` | A person sees the preview on the phone and decides. The caller does not confirm it as well. |
+  | `never` | It is refused. |
+
+  Without a rules file, everything behaves like `allow`.
+- `--help` and `agent-context` show what the rules make of each command, so a caller
+  knows whether a preview comes or the change runs at once.
+- With `run`, an identical `--batch` list runs only once in 24 hours, so a repeated
+  command cannot do it twice. To run it again on purpose, preview it with `--dry-run`
+  and confirm it. A single command has no such protection.
 - `tool` and `operation` are exact names or `*`. `operation` is the operation name
   that `agent-context` shows, such as `messages.send`. A misspelled name matches
   nothing, so the default applies.
@@ -95,7 +109,7 @@ With `ask`, the command returns at once. Nothing has run.
 
 | Exit | Code | Meaning |
 | --- | --- | --- |
-| 5 | `approval_pending` | A request waits on the phone. Stop, tell the person, and repeat the identical command later. |
+| 5 | `approval_pending` | A request waits on the phone. Stop, tell the person, and run the `confirm` command from the answer later. |
 | 6 | `approval_denied` | The person refused. It is remembered for 15 minutes. |
 | 6 | `policy_denied` | The rules say `never`, or the rules file is not usable. |
 | 8 | `approval_unavailable` | Not set up, unreachable, too long for one message, or 3 requests of this tool already wait. |
@@ -104,7 +118,7 @@ A tool that wraps zcap and translates error codes must pass these four through
 unchanged. If it turns an unknown code into something like `uncertain_outcome`, the
 caller believes that the change may have happened, although nothing has run.
 
-- Nothing runs unless the command is repeated after the approval. Answers are
+- Nothing runs unless the command is confirmed or repeated after the approval. Answers are
   read only when a zcap command runs, so the phone may show no reaction until
   then.
 - An approval is used once. It expires 15 minutes after the request.

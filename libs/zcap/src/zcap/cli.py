@@ -10,12 +10,12 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
-from zcap import batch, config, envelope, help_page
+from zcap import batch, config, envelope, help_page, pages, pending
 from zcap.builtins import error_result, unexpected_result
 from zcap.commands import Command, Option
 from zcap.delivery import check_delivery_target, deliver
 from zcap.errors import ConfigError, ZcapError
-from zcap.runtime import InvocationResult, OperationRequest
+from zcap.runtime import InvocationResult, OperationRequest, finalized_result
 
 
 class _ParseError(ConfigError):
@@ -257,11 +257,148 @@ class CapabilityCli:
             return ProcessResult(result.exit_code, stdout=result.stderr)
         return result
 
+    def _offer_confirm(
+        self,
+        command: Command,
+        request: OperationRequest,
+        result: InvocationResult,
+        identity: str | None = None,
+    ) -> InvocationResult:
+        """Store a command that waits, so that a short id is enough to run it.
+
+        ``identity`` is an id that is stored already and still valid.
+        """
+        full = result.unbounded or result.envelope
+        place = full.get("result") if request.dry_run else full.get("error")
+        if (
+            command.hidden_input_argument  # never on disk
+            or not isinstance(place, dict)
+        ):
+            return result
+        waits = not request.dry_run and place.get("code") == "approval_pending"
+        confirmation_id = place.get("confirmation_id")
+        if waits:
+            confirmation_id = request.confirmation_id
+        elif not isinstance(confirmation_id, str):
+            return result
+        try:
+            identity = identity or pending.store(
+                self.capability, request, confirmation_id
+            )
+        except Exception as error:  # --confirmation-id still works
+            envelope.debug_traceback(error)
+            return result
+        words = f"{self.capability} confirm {identity}"
+        place = {**place, "confirm": words}
+        if not request.dry_run:
+            place["suggestion"] = (
+                "Stop now and tell the person that a request waits on their phone. "
+                f"Only after they have answered, run: {words}. Do not poll."
+                if waits
+                else f"check the preview, then run: {words}"
+            )
+        full = {**full, "result" if request.dry_run else "error": place}
+        return finalized_result(
+            self.capability, request.operation, full, result.exit_code
+        )
+
+    def _confirm(self, arguments: Sequence[str]) -> ProcessResult:
+        """Run previewed commands by their short ids, in the given order."""
+        usage = f"usage: {self.capability} confirm ID [ID ...]"
+        identities = [item for item in arguments if item != "--json"]
+        if "--help" in identities or "-h" in identities:
+            return ProcessResult(
+                0,
+                stdout=f"{usage}\n\nRun previewed changes in this order. The preview "
+                "gives the ID. Each ID runs once\nand is kept for 24 hours. If "
+                "something changed since the preview, nothing runs.\n",
+            )
+        if not identities or any(item.startswith("-") for item in identities):
+            raise _ParseError(
+                usage, help_command=f"{self.capability} confirm --help"
+            )
+        if len(identities) != len(set(identities)):
+            raise _ParseError("nothing has run: an id is repeated")
+        outcomes: list[tuple[str, InvocationResult]] = []
+        for identity in identities:
+            try:
+                request, claimed = pending.claim(
+                    self.capability, identity, self._by_path
+                )
+            except ZcapError as error:
+                result = error_result(self.capability, "confirm", error)
+            else:
+                result = self._invoke_operation(request)
+                freed = pending.finish(claimed, request, result)
+                command = self._by_path[request.command_path or ()]
+                result = self._offer_confirm(
+                    command, request, result, identity if freed else None
+                )
+            outcomes.append((identity, result))
+            code = (result.envelope.get("error") or {}).get("code")
+            if result.exit_code != envelope.EXIT_OK and code != "approval_pending":
+                break  # a later change may depend on this one
+        if len(identities) == 1:
+            final = outcomes[0][1]
+        else:
+            final = self._confirmed_together(identities, outcomes)
+        text = (
+            json.dumps(final.envelope, ensure_ascii=False, separators=(",", ":"))
+            + "\n"
+        )
+        if final.exit_code in {
+            envelope.EXIT_OK,
+            envelope.EXIT_CONFIRMATION_REQUIRED,
+        }:
+            return ProcessResult(final.exit_code, stdout=text)
+        return ProcessResult(final.exit_code, stderr=text)
+
+    def _confirmed_together(
+        self, identities: Sequence[str], outcomes: list[tuple[str, InvocationResult]]
+    ) -> InvocationResult:
+        rows = []
+        warnings: list[str] = []
+        for identity, result in outcomes:
+            full = result.unbounded or result.envelope
+            row = {"id": identity, "operation": full.get("operation")}
+            if full.get("ok"):
+                row["result"] = full.get("result")
+                if full.get("status") not in (None, "ok"):
+                    row["status"] = full["status"]
+                warnings += full.get("warnings", [])
+            else:
+                row["error"] = full.get("error")
+            rows.append(row)
+        failed = [result for _, result in outcomes if result.exit_code]
+        done = len(outcomes) - len(failed)
+        summary: dict[str, Any] = {"done": done, "results": rows}
+        if len(outcomes) < len(identities):
+            summary["not_run"] = list(identities[len(outcomes) :])
+        if failed and not done:
+            # Nothing ran: the first error decides, as for a single id.
+            first = dict((failed[0].unbounded or failed[0].envelope)["error"])
+            first["other_results"] = rows[1:]
+            first["not_run"] = summary.get("not_run", [])
+            response = {
+                "ok": False,
+                "operation": "confirm",
+                "error": first,
+            }
+            return finalized_result(
+                self.capability, "confirm", response, failed[0].exit_code
+            )
+        response = envelope.ok("confirm", summary, warnings=warnings[:3])
+        complete = done == len(identities) and all("status" not in r for r in rows)
+        response["status"] = "ok" if complete else "partial"
+        return finalized_result(self.capability, "confirm", response, envelope.EXIT_OK)
+
     def _process(
         self, argv: Sequence[str], *, hidden_input: Callable[[str], str] | None
     ) -> ProcessResult:
         arguments = list(argv)
         try:
+            if arguments[:1] == ["confirm"]:
+                return self._confirm(arguments[1:])
             if "--help" in arguments or "-h" in arguments:
                 help_index = min(
                     index
@@ -277,7 +414,11 @@ class CapabilityCli:
                         help_command=f"{self.capability} --help",
                     )
                 if path in self._by_path:
-                    return ProcessResult(0, stdout=help_parser.format_help())
+                    note = help_page.effect_note(self.capability, self._by_path[path])
+                    text = help_parser.format_help()
+                    return ProcessResult(
+                        0, stdout=f"{text}\n{note}\n" if note else text
+                    )
                 return ProcessResult(
                     0,
                     stdout=help_page.render(
@@ -300,7 +441,14 @@ class CapabilityCli:
             delivery = getattr(parsed, "deliver", "stdout")
             if command.returns_data:
                 check_delivery_target(delivery)
-            reserved = {"json", "deliver", "config", "dry_run", "confirmation_id"}
+            reserved = {
+                "json",
+                "deliver",
+                "config",
+                "dry_run",
+                "confirmation_id",
+                "all",
+            }
             raw_args = {
                 option.destination: getattr(parsed, option.destination)
                 for option in command.options
@@ -332,17 +480,25 @@ class CapabilityCli:
                     f"{' '.join(command.path)} takes --confirmation-id only with "
                     "--batch"
                 )
-            result = self._invoke_operation(
-                OperationRequest(
-                    operation=command.operation,
-                    raw_args=raw_args,
-                    config_name=getattr(parsed, "config", "default"),
-                    dry_run=getattr(parsed, "dry_run", False),
-                    confirmation_id=confirmation_id,
-                    batch=self._read_batch(source) if source is not None else None,
-                    command_path=command.path,
-                )
+            request = OperationRequest(
+                operation=command.operation,
+                raw_args=raw_args,
+                config_name=getattr(parsed, "config", "default"),
+                dry_run=getattr(parsed, "dry_run", False),
+                confirmation_id=confirmation_id,
+                batch=self._read_batch(source) if source is not None else None,
+                command_path=command.path,
             )
+            if command.pages and getattr(parsed, "all", False):
+                if request.batch is not None:
+                    raise _ParseError("--all does not work with --batch")
+                result = pages.collect(
+                    self.capability, self._invoke_operation, command, request
+                )
+            else:
+                result = self._offer_confirm(
+                    command, request, self._invoke_operation(request)
+                )
             encoded = (
                 json.dumps(result.envelope, ensure_ascii=False, separators=(",", ":"))
                 + "\n"
