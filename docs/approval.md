@@ -112,6 +112,8 @@ caller believes that the change may have happened, although nothing has run.
 - A refusal pressed after an approval wins, if the approval was not used yet.
 - If the process stops after it took the approval and before the change, the
   approval is gone and nothing ran. The next run asks again.
+- A command that takes several items needs one approval for all of them. The message
+  lists every item. A person cannot approve only some of them.
 - The message is never cut. If it does not fit into 4096 characters, make the
   action smaller.
 

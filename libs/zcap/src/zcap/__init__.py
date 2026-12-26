@@ -13,7 +13,12 @@ from zcap.errors import (
     VendorUnavailable,
     ZcapError,
 )
-from zcap.operation import ExecutionContext, OperationOutcome, PreparedOperation
+from zcap.operation import (
+    ExecutionContext,
+    OperationOutcome,
+    PreparedOperation,
+    run_each,
+)
 from zcap.runtime import (
     CapabilityConfiguration,
     InvocationResult,
@@ -30,6 +35,7 @@ __all__ = [
     "CliValue",
     "CliFlag",
     "PreparedOperation",
+    "run_each",
     "OperationOutcome",
     "ExecutionContext",
     "CapabilityConfiguration",
