@@ -140,8 +140,12 @@ configuration to test a login with a read-only call.
 
 ## Introspection, configuration, and delivery
 
-The three layers are human `--help`, generated progressive
-`<cli> agent-context --json`, and capability `SKILL.md` judgment. Unscoped context
+The three layers are `--help`, generated progressive
+`<cli> agent-context --json`, and capability `SKILL.md` judgment. `<cli> --help` is
+one page for people and agents: every command with its flags, and how changes are
+confirmed. Its wording is not part of the contract. If the page would be longer than
+8000 characters, it lists the commands without flags and `<cli> <group> --help` shows
+the flags of a group. Unscoped context
 is a compact inline discovery index; `--command <path>` returns one complete
 operation and `--full` returns the complete detailed interface. Context exposes
 only safe configuration names, never values or provider data. `config list`

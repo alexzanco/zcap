@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NoReturn
 
-from zcap import config, envelope
+from zcap import config, envelope, help_page
 from zcap.builtins import error_result, unexpected_result
 from zcap.commands import Command, Option
 from zcap.delivery import check_delivery_target, deliver
@@ -245,7 +245,19 @@ class CapabilityCli:
                         valid_values=[" ".join(item) for item in self._by_path],
                         help_command=f"{self.capability} --help",
                     )
-                return ProcessResult(0, stdout=help_parser.format_help())
+                if path in self._by_path:
+                    return ProcessResult(0, stdout=help_parser.format_help())
+                return ProcessResult(
+                    0,
+                    stdout=help_page.render(
+                        self.capability,
+                        self.commands,
+                        description=self.description,
+                        group=path,
+                        epilog=self.epilog,
+                        errors="stdout" if self.errors_to_stdout else "stderr",
+                    ),
+                )
             parsed = self.parser.parse_args(arguments)
             command: Command | None = getattr(parsed, "_declared_command", None)
             if command is None:
