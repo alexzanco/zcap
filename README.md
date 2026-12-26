@@ -126,7 +126,7 @@ install bare `zcap` or `calctl` from PyPI.
 ## Development
 
 ```bash
-uv sync --all-packages --locked
+uv sync --all-packages --all-extras --locked
 uv run ruff check .
 uv run pytest -q
 ```
