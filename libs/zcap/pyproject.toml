@@ -11,7 +11,7 @@ packages = ["src/zcap"]
 
 [project]
 name = "zcap-python"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Build agent-native CLIs: bounded JSON envelopes, two-step confirmation, audit, and the zcap installer"
 readme = "README.md"
 license = "MIT"
