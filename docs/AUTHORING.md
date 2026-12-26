@@ -335,6 +335,33 @@ one element. When `CliFlag` changes the public name, detailed schema v4 also emi
 `input_name` with the canonical `OperationRequest.raw_args` field name; for
 example, `--limit` may declare `input_name: "max_results"`.
 
+What becomes which flag:
+
+- `str`, `int`, `float`, `Path`, `date`, `datetime`, `UUID` and `Decimal` take one
+  value. So does another type that Pydantic reads from text.
+- A `Literal` or an `Enum` takes one of its values. All values must be strings, or
+  all integers.
+- `list[...]` of these repeats the flag.
+- A `bool` that defaults to false is a switch. A `bool` that is required or defaults
+  to true also has `--no-NAME`.
+- A `dict`, `set`, `tuple`, `BaseModel`, dataclass, or a list without such items has
+  no flag form. Annotate it with `CliValue("json")` or `CliValue("json-file")`. A
+  field with its own `before`, `plain` or `wrap` validator is a text flag, because
+  the validator reads the text.
+
+In a handler with scalar parameters, a parameter of another class is a
+[dependency](#6-dependencies), unless it has `CliValue` or `CliFlag`.
+
+The framework uses the argument names `batch`, `config`, `confirmation_id`,
+`deliver`, `dry_run` and `json`; a tool cannot declare them. A tool may declare
+`all`; such a command does not get the framework's `--all`. Command words and
+argument names are ASCII letters, digits, `_` and `-`. `<tool> mcp` also needs the
+words of a command, joined with `_`, to be at most 64 characters.
+
+A `default_factory` runs for every call. In a confirmed change, a factory that gives
+a new value each time (an ID, the time) means that no preview can be confirmed,
+because the arguments differ. Make such a value inside the handler instead.
+
 ```python
 import json
 from pathlib import Path
@@ -369,7 +396,8 @@ fixed_args={"owner": "me"})`.
 
 Dependencies are injected by annotation. Register each factory once; it receives
 the selected `CapabilityConfiguration`, including both its name and validated
-value. The handler stays focused on domain behavior.
+value. A dependency without a factory raises `TypeError` when the tool is built,
+before any command runs. The handler stays focused on domain behavior.
 
 ```python
 from zcap import CapabilityConfiguration

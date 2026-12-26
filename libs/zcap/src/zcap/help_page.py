@@ -28,8 +28,9 @@ _MARKS = {
 
 
 def _value(option: Option) -> str:
-    if option.choices and len("|".join(option.choices)) <= 60:
-        return "|".join(option.choices)
+    choices = "|".join(map(str, option.choices))
+    if choices and len(choices) <= 60:
+        return choices
     limits = option.constraints or {}
     low, high = limits.get("minimum"), limits.get("maximum")
     if option.value_type in ("integer", "number") and None not in (low, high):
@@ -39,11 +40,23 @@ def _value(option: Option) -> str:
 
 def _flag(option: Option) -> str:
     text = option.name
+    if option.negatable:
+        text += f"|{option.negation}"
     if option.value_type != "boolean":
         text += f" {_value(option)}"
     if not option.required:
         text = f"[{text}]"
     return f"{text}..." if option.multiple else text
+
+
+def _placeholder(option: Option) -> str:
+    """How the value of one flag looks in a line of a batch file."""
+    kind = option.value_type
+    if kind in ("json", "json-file"):
+        array = (option.constraints or {}).get("type") == "array"
+        return "[...]" if array else "{...}"
+    value = {"integer": "123", "number": "1.5", "boolean": "true"}.get(kind, '"..."')
+    return f"[{value}]" if option.multiple else value
 
 
 def _effects(tool: str, commands: Sequence[Command]) -> dict[str, policy.Effect]:
@@ -108,7 +121,7 @@ def _notes(
             ),
             batchable[0].options[0],
         )
-        value = '"..."' if option.value_type in ("string", "path") else "123"
+        value = _placeholder(option)
         example = f'{{"{option.name.removeprefix("--")}": {value}}}'
         lines.append(
             f"Many items: --batch FILE, one line per item with its flags: {example}"

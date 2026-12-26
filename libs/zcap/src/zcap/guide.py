@@ -12,6 +12,9 @@ _NAME = re.compile(r"[a-z][a-z0-9_-]*")
 _EXAMPLE = re.compile(r"(one line per item with its flags): \{.*\}$")
 
 
+_LIST = re.compile(r"(All commands:|Commands \()")
+
+
 class GuideError(Exception):
     pass
 
@@ -40,13 +43,20 @@ def render(pages: dict[str, str]) -> str:
     rules: dict[str, None] = {}
     for name, page in pages.items():
         sections = page.split("\n\n")
-        if len(sections) < 3 or not re.match(r"(All c|C)ommands", sections[1]):
+        # A description may have several paragraphs, so look for the list.
+        at = next(
+            (i for i, text in enumerate(sections) if _LIST.match(text) and i), None
+        )
+        if at is None or at + 1 >= len(sections):
             raise GuideError(f"{name} is not a zcap tool, or its zcap is too old")
-        listed = sections[1].partition("\n")[2]
-        parts.append(f"{name}: {sections[0]}\n{listed}")
-        if sections[1].startswith("All"):
-            parts.append(sections[2])  # where the flags are
-        for line in sections[-1].splitlines():
+        listed = sections[at].partition("\n")[2]
+        description = "\n".join(sections[:at])
+        parts.append(f"{name}: {description}\n{listed}")
+        after = at + 1
+        if sections[at].startswith("All"):
+            parts.append(sections[after])  # where the flags are
+            after += 1
+        for line in "\n".join(sections[after:]).splitlines():
             line = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", "TOOL", line)
             rules[_EXAMPLE.sub(r"\1 as JSON", line)] = None
     return "\n\n".join([*parts, "\n".join(["For all of them:", *rules])]) + "\n"
