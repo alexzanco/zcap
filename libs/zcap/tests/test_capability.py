@@ -119,7 +119,8 @@ def test_facade_projects_immediate_and_confirmed_mutation_lifecycles() -> None:
     assert immediate["traits"]["mode"] == "mutation"
     assert immediate["traits"]["requires_confirmation"] is False
     assert "--dry-run" in {flag["name"] for flag in immediate["flags"]}
-    assert "--confirmation-id" not in {
+    # only for a batch, which is always confirmed
+    assert {"--batch", "--confirmation-id"} <= {
         flag["name"] for flag in immediate["flags"]
     }
     assert confirmed["traits"]["mode"] == "confirmed_mutation"

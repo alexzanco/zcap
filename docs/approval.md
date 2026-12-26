@@ -114,7 +114,9 @@ caller believes that the change may have happened, although nothing has run.
   approval is gone and nothing ran. The next run asks again.
 - A command that takes several items needs one approval for all of them. The message
   lists every item. A person cannot approve only some of them.
-- The message is never cut. If it does not fit into 4096 characters, make the
+- A [batch](cli-contract.md#batches) also needs one approval. If its list is too long
+  for a message, the bot first sends the complete list as a file.
+- Otherwise the message is never cut. If it does not fit into 4096 characters, make the
   action smaller.
 
 The audit log records `approval_pending`, `approval_denied`,

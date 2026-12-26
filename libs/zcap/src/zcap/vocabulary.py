@@ -54,7 +54,9 @@ def validate_command(command: object) -> None:
     requires_confirmation = getattr(command, "requires_confirmation", False)
     if requires_confirmation and "--confirmation-id" not in names:
         raise ValueError(f"{' '.join(path)} requires --confirmation-id")
-    if not requires_confirmation and "--confirmation-id" in names:
-        raise ValueError(
-            f"{' '.join(path)} must not advertise --confirmation-id"
-        )
+    if (
+        not requires_confirmation
+        and not getattr(command, "batchable", False)
+        and "--confirmation-id" in names
+    ):
+        raise ValueError(f"{' '.join(path)} must not advertise --confirmation-id")

@@ -105,7 +105,11 @@ def _tool_surface(context: dict[str, Any], cli: Any) -> str:
     added = {
         command.path: {item.name for item in command.all_options}
         - {item.name for item in command.options}
-        - _COMMON_FLAGS
+        - (
+            _COMMON_FLAGS
+            if command.requires_confirmation
+            else _COMMON_FLAGS - {"--confirmation-id"}
+        )
         for command in cli.commands
     }
     surface = _only(context, _CONTEXT_KEYS)
