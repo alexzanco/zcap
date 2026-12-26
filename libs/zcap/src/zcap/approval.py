@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import ipaddress
 import json
 import os
 import secrets
@@ -25,7 +26,8 @@ from pathlib import Path, PurePath
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, SecretBytes, SecretStr
+from pydantic import BaseModel, SecretBytes, SecretStr, networks
+from pydantic_core import MultiHostUrl, Url
 
 from zcap import envelope, policy, telegram
 from zcap.audit import is_secret_key
@@ -82,6 +84,32 @@ def _members(value: object) -> dict[str, Any] | None:
     return None
 
 
+# Types whose text form is the whole value.
+_AS_TEXT = (
+    PurePath,
+    date,
+    datetime,
+    clock_time,
+    timedelta,
+    UUID,
+    Decimal,
+    ipaddress.IPv4Address,
+    ipaddress.IPv6Address,
+    ipaddress.IPv4Network,
+    ipaddress.IPv6Network,
+    Url,
+    MultiHostUrl,
+    *(
+        item
+        for item in (
+            getattr(networks, "_BaseUrl", None),
+            getattr(networks, "_BaseMultiHostUrl", None),
+        )
+        if isinstance(item, type)
+    ),
+)
+
+
 def exact(value: object) -> object:
     """Encode an argument so that two different values never look the same.
 
@@ -108,9 +136,7 @@ def exact(value: object) -> object:
         return ["list", [exact(item) for item in value]]
     if isinstance(value, set | frozenset):
         return ["set", sorted((exact(item) for item in value), key=json.dumps)]
-    if isinstance(
-        value, PurePath | date | datetime | clock_time | timedelta | UUID | Decimal
-    ):
+    if isinstance(value, _AS_TEXT):
         return [type(value).__name__, str(value)]
     raise TypeError(f"cannot bind an approval to a {type(value).__name__}")
 
@@ -194,6 +220,20 @@ class Batch:
     rows: Sequence[Any]
 
 
+def _line_shown(arguments: Any, preview: Any) -> Any:
+    """The preview of a line, and every argument that it does not repeat."""
+    if preview is None:
+        return arguments
+    if not isinstance(preview, dict) or "arguments" in preview:
+        return {"arguments": arguments, "preview": preview}
+    more = {
+        key: value
+        for key, value in arguments.items()
+        if key not in preview or preview[key] != value
+    }
+    return {**preview, "arguments": more} if more else preview
+
+
 def render_batch(
     batch: Batch,
     *,
@@ -214,7 +254,10 @@ def render_batch(
         if item
     )
     rows = [
-        _shown(row if row is not None else argument, secret_values)
+        _line_shown(
+            _shown(argument, secret_values),
+            None if row is None else _shown(row, secret_values),
+        )
         for argument, row in zip(batch.arguments, batch.rows, strict=False)
     ]
     view = compact(rows)
@@ -388,7 +431,12 @@ def _apply(
 
 def _poll(connection: sqlite3.Connection, settings: telegram.Settings) -> None:
     """Read every waiting update and store each decision before going on."""
-    row = connection.execute("SELECT next, at FROM updates").fetchone()
+    # Update numbers belong to one bot.
+    prefix = settings.token.partition(":")[0]
+    bot = int(prefix) if prefix.isascii() and prefix.isdigit() else 1
+    row = connection.execute(
+        "SELECT next, at FROM updates WHERE one=?", (bot,)
+    ).fetchone()
     offset = row[0] if row and time.time() - row[1] < _OFFSET_SECONDS else None
     for _ in range(_MAX_BATCHES):
         payload: dict[str, Any] = {
@@ -406,8 +454,8 @@ def _poll(connection: sqlite3.Connection, settings: telegram.Settings) -> None:
             with connection:
                 answered = [_apply(connection, update, settings) for update in updates]
                 connection.execute(
-                    "INSERT OR REPLACE INTO updates VALUES (1, ?, ?)",
-                    (offset, time.time()),
+                    "INSERT OR REPLACE INTO updates VALUES (?, ?, ?)",
+                    (bot, offset, time.time()),
                 )
         except (KeyError, TypeError, AttributeError, ValueError):
             raise telegram.ChannelError("Telegram sent an unreadable update") from None
@@ -496,9 +544,9 @@ def _claim(
         _poll(connection, settings)
         now = time.time()
         row = connection.execute(
-            "SELECT id, state FROM requests WHERE digest=? AND expires_at>? "
-            "AND state!='failed' ORDER BY rowid DESC LIMIT 1",
-            (digest, now),
+            "SELECT id, state FROM requests WHERE digest=? AND capability=? "
+            "AND expires_at>? AND state!='failed' ORDER BY rowid DESC LIMIT 1",
+            (digest, capability, now),
         ).fetchone()
         if row is not None and row[1] == "approved":
             with connection:
@@ -613,7 +661,9 @@ def authorize(
 
     try:
         bound = [exact(item) for item in batch.arguments] if batch else exact(args)
-        digest = hashlib.sha256(json.dumps([artifact(), bound]).encode()).hexdigest()
+        # One database serves every tool, so the tool and operation are bound here.
+        subject = [capability, operation, config_name, artifact(), bound]
+        digest = hashlib.sha256(json.dumps(subject).encode()).hexdigest()
         state, request_id, reason = _claim(
             digest,
             capability,

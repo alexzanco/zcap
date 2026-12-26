@@ -370,8 +370,8 @@ class CapabilityCli:
                     command, request, result, identity if freed else None, phrase
                 )
             outcomes.append((identity, result))
-            code = (result.envelope.get("error") or {}).get("code")
-            if result.exit_code != envelope.EXIT_OK and code != "approval_pending":
+            full = result.envelope
+            if not full.get("ok") or full.get("status") not in (None, "ok"):
                 break  # a later change may depend on this one
         if len(identities) == 1:
             return outcomes[0][1]
@@ -393,7 +393,8 @@ class CapabilityCli:
             else:
                 row["error"] = full.get("error")
             rows.append(row)
-        failed = [result for _, result in outcomes if result.exit_code]
+        # Not the exit code: a tool can declare one for an outcome that is no error.
+        failed = [result for _, result in outcomes if not result.envelope.get("ok")]
         done = len(outcomes) - len(failed)
         summary: dict[str, Any] = {"done": done, "results": rows}
         if len(outcomes) < len(identities):
@@ -414,6 +415,11 @@ class CapabilityCli:
         response = envelope.ok("confirm", summary, warnings=warnings[:3])
         complete = done == len(identities) and all("status" not in r for r in rows)
         response["status"] = "ok" if complete else "partial"
+        for _, result in outcomes:
+            if "invocation_id" in result.envelope:
+                # Something ran, so a result that cannot be written is no failure.
+                response["invocation_id"] = result.envelope["invocation_id"]
+                break
         return finalized_result(self.capability, "confirm", response, envelope.EXIT_OK)
 
     def execute(

@@ -8,8 +8,9 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from zcap import batch, config, envelope
+from zcap import batch, config, envelope, policy
 from zcap.commands import Command
+from zcap.errors import ZcapError
 from zcap.runtime import InvocationResult, OperationRequest
 
 # More than a page, less than what agents cut from the output of a command.
@@ -33,6 +34,13 @@ def collect(
     request: OperationRequest,
 ) -> InvocationResult:
     """Read pages until there is no next cursor, and return their rows together."""
+    effect = policy.effects(capability, [(command.operation, command.mode)])
+    if effect[command.operation] == "asks":
+        raise ZcapError(
+            "--all does not work here: a person must approve each page of this list",
+            code="invalid_input",
+            suggestion="read single pages with --limit and --cursor",
+        )
     limits = {item.destination: item.constraints or {} for item in command.options}
     raw_args = dict(request.raw_args)
     if "limit" in limits and "limit" not in raw_args:

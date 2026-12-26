@@ -149,7 +149,8 @@ This is experimental.
   sent, while a person has not answered yet, or for a batch that is not finished.
 - If anything changed since the preview, nothing runs, and the answer is a new preview
   with a new ID.
-- Several IDs stop at the first problem. `not_run` lists the IDs that were not reached.
+- Several IDs run in order and stop at the first one that is not simply `ok`: an error, a
+  partial result, or a request that still waits on the phone. `not_run` lists the rest.
 - A command with hidden input is never stored. It has no short confirm.
 - Repeating the full command with `--confirmation-id` works as before.
 
@@ -170,6 +171,9 @@ are. On a paged command with a cursor, `--all` returns every row in one call:
 - more than that as `first_items`, `total` and `all_rows_file`, a private file with
   one JSON object per line;
 - with `truncated: true` and a warning if a later page failed.
+
+It is refused for a list whose reads the rules file sends to the phone, because every
+page would need an approval.
 
 This is experimental.
 

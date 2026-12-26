@@ -10,12 +10,14 @@ never does a line twice.
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import json
 import os
 import re
 import secrets
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -134,6 +136,7 @@ class _Journal:
         self.path = path
         self.done: dict[int, Any] = {}
         self.unclear: dict[int, str] = {}
+        self.status: dict[int, str] = {}  # of lines that ended other than "ok"
         self._file = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
 
     def close(self) -> None:
@@ -158,23 +161,27 @@ class _Journal:
             self.unclear.pop(line, None)
             if state == "done":
                 self.done[line] = row.get("result")
+                if row.get("status"):
+                    self.status[line] = str(row["status"])
             elif state == "started":
                 self.unclear[line] = "stopped while it ran"
             elif state == "unclear":
                 self.unclear[line] = str(row.get("message"))
         if raw and not raw.endswith(b"\n"):
-            os.write(self._file, b"\n")
+            self._append(b"\n")
+
+    def _append(self, encoded: bytes) -> None:
+        if os.write(self._file, encoded) != len(encoded):
+            raise OSError(errno.ENOSPC, "the journal could not be written")
+        os.fsync(self._file)
 
     def write(self, line: int, state: str, **more: Any) -> None:
         row = {"line": line, "state": state, **more}
         encoded = json.dumps(row, ensure_ascii=False, default=str) + "\n"
-        os.write(self._file, encoded.encode("utf-8", "replace"))
-        os.fsync(self._file)
-
+        self._append(encoded.encode("utf-8", "replace"))
 
     def note(self, text: str) -> None:
-        os.write(self._file, f"{text}\n".encode())
-        os.fsync(self._file)
+        self._append(f"{text}\n".encode())
 
 
 @contextmanager
@@ -285,6 +292,18 @@ def _results(
     )[:600]
 
 
+def _row(line: int, result: Any, status: Any) -> dict[str, Any]:
+    row = {"line": line, "result": result}
+    return row if status in (None, "ok") else {**row, "status": str(status)}
+
+
+def _statuses(summary: dict[str, Any], rows: Sequence[dict[str, Any]]) -> None:
+    """Count the lines that ended with an outcome of their own, such as "kept"."""
+    found = Counter(row["status"] for row in rows if "status" in row)
+    if found:
+        summary["statuses"] = dict(found)
+
+
 def _failures(summary: dict[str, Any], failed: Sequence[dict[str, Any]]) -> None:
     summary["failed"] = len(failed)
     if failed:
@@ -300,7 +319,7 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
         operation,
         arguments=arguments,
         shown=[None] * len(items),
-        artifact=_digest(["read", options["config_name"]]),
+        artifact=_digest(["read", approval.exact(options["configuration"])]),
         config_name=options["config_name"],
         configuration=options["configuration"],
     )
@@ -321,7 +340,7 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
         )
         if failure is None:
             assert response is not None
-            rows.append({"line": line, "result": response["result"]})
+            rows.append(_row(line, response["result"], response.get("status")))
             warnings += response.get("warnings", [])
             continue
         failed.append({"line": line, **failure})
@@ -335,6 +354,7 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
         )
     summary: dict[str, Any] = {"total": len(items), "done": len(rows)}
     _failures(summary, failed)
+    _statuses(summary, rows)
     summary["not_tried"] = len(items) - tried
 
     def write() -> Path:
@@ -347,7 +367,8 @@ def _read(registry: Any, operation: Any, arguments, items, options) -> dict[str,
     result = envelope.ok(
         operation.name, summary, warnings=list(dict.fromkeys(warnings))[:3]
     )
-    result["status"] = "ok" if len(rows) == len(items) else "partial"
+    complete = len(rows) == len(items) and "statuses" not in summary
+    result["status"] = "ok" if complete else "partial"
     return result
 
 
@@ -511,7 +532,17 @@ def _run(
             )
         for position, item in enumerate(left):
             line = item["line"]
-            journal.write(line, "started")
+            try:
+                journal.write(line, "started")
+            except OSError as error:
+                if not journal.done and not journal.unclear:
+                    raise ZcapError(
+                        f"nothing has run: the journal cannot be written: {error}",
+                        code="internal_error",
+                    ) from error
+                warnings.insert(0, f"stopped: the journal cannot be written: {error}")
+                not_tried = len(left) - position
+                break
             response, failure = _call(
                 registry.invoke,
                 name=operation.name,
@@ -540,9 +571,22 @@ def _run(
                     }
             if failure is None:
                 assert response is not None
-                journal.write(line, "done", result=response["result"])
-                journal.done[line] = response["result"]
+                row = _row(line, response["result"], response.get("status"))
+                journal.done[line] = row["result"]
+                if "status" in row:
+                    journal.status[line] = row["status"]
                 warnings += response.get("warnings", [])
+                try:
+                    journal.write(
+                        line, "done", **{k: v for k, v in row.items() if k != "line"}
+                    )
+                except OSError as error:
+                    # It ran, and a later call will call it unclear.
+                    warnings.insert(
+                        0, f"stopped: the journal cannot be written: {error}"
+                    )
+                    not_tried = len(left) - position - 1
+                    break
                 continue
             message = f"{failure['code']}: {failure['message']}"
             if failure["unclear"]:
@@ -555,6 +599,7 @@ def _run(
                 not_tried = len(left) - position - 1
                 break
         done, unclear, path = journal.done, journal.unclear, journal.path
+        status = journal.status
     summary: dict[str, Any] = {"total": plan["total"], "done": len(done)}
     if before:
         summary["done_earlier"] = before
@@ -592,12 +637,16 @@ def _run(
         summary["next"] = "correct the failed lines and put only those into a new file"
     if unclear:
         summary["check"] = "look at the unclear items yourself; they may be changed"
-    rows = [{"line": line, "result": done[line]} for line in sorted(done)]
+    rows = [_row(line, done[line], status.get(line)) for line in sorted(done)]
+    _statuses(summary, rows)
     _results(summary, rows, lambda: path)
     result = envelope.ok(
         operation.name, summary, warnings=list(dict.fromkeys(warnings))[:3]
     )
-    result["status"] = "ok" if len(done) == plan["total"] else "partial"
+    complete = len(done) == plan["total"] and not status
+    result["status"] = "ok" if complete else "partial"
+    # As for a single change: a result that cannot be written is then no failure.
+    result["invocation_id"] = f"batch-{identity[:16]}"
     return result
 
 
