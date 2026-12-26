@@ -55,7 +55,10 @@ class Tool:
         ).envelope
 
     def confirmed(self, ids: list[int]) -> dict:
-        return self.call(ids, self.call(ids)["error"]["confirmation_id"])
+        first = self.call(ids)
+        if first["ok"] or first["error"]["code"] != "confirmation_required":
+            return first  # a rules file decides instead of the preview
+        return self.call(ids, first["error"]["confirmation_id"])
 
 
 def test_one_confirmation_covers_the_list() -> None:

@@ -89,6 +89,9 @@ class Tool:
         done = self.capability.cli().invoke(arguments)
         return json.loads(done.stdout or done.stderr)
 
+    def preview(self, tmp_path, ids) -> str:
+        return self.label(tmp_path, ids, "--dry-run")["result"]["confirmation_id"]
+
     def label(self, tmp_path, ids, *argv, confirm=None) -> dict:
         lines = [{"id": number, "add": ["x"]} for number in ids]
         return self(tmp_path, lines, "items", "update", *argv, confirm=confirm)
@@ -269,7 +272,7 @@ def test_continue_after_the_service_was_down(tool, tmp_path) -> None:
     tool.errors[3] = VendorUnavailable("down", not_applied=True)
     out = tool.label(tmp_path, range(1, 6), confirm=identity)
     assert (out["result"]["done"], out["result"]["not_tried"]) == (2, 2)
-    assert "repeat the identical command" in out["result"]["next"]
+    assert "repeat the same command" in out["result"]["next"]
     tool.errors.clear()
     out = tool.label(tmp_path, range(1, 6), confirm=identity)
     assert out["status"] == "ok"
@@ -318,7 +321,7 @@ def _phone(rules: str = "version: 1\n"):
 
 def test_one_answer_on_the_phone_for_the_whole_batch(tool, tmp_path) -> None:
     with _phone() as phone:
-        identity = tool.label(tmp_path, range(1, 6))["error"]["confirmation_id"]
+        identity = tool.preview(tmp_path, range(1, 6))
         assert phone.messages == []
         out = tool.label(tmp_path, range(1, 6), confirm=identity)
         assert out["error"]["code"] == "approval_pending"
@@ -334,7 +337,7 @@ def test_one_answer_on_the_phone_for_the_whole_batch(tool, tmp_path) -> None:
 
 def test_a_long_list_arrives_as_a_file_before_the_question(tool, tmp_path) -> None:
     with _phone() as phone:
-        identity = tool.label(tmp_path, range(1, 201))["error"]["confirmation_id"]
+        identity = tool.preview(tmp_path, range(1, 201))
         phone.failing.add("sendDocument")
         out = tool.label(tmp_path, range(1, 201), confirm=identity)
         assert out["error"]["code"] == "approval_unavailable"
@@ -351,7 +354,7 @@ def test_a_long_list_arrives_as_a_file_before_the_question(tool, tmp_path) -> No
 def test_never_and_a_refusal_stop_the_batch(tool, tmp_path) -> None:
     never = "version: 1\nrules: [{tool: '*', operation: '*', decision: never}]\n"
     with _phone(never):
-        identity = tool.label(tmp_path, [1, 2])["error"]["confirmation_id"]
+        identity = tool.preview(tmp_path, [1, 2])
         out = tool.label(tmp_path, [1, 2], confirm=identity)
         assert out["error"]["code"] == "policy_denied"
         out = tool(tmp_path, [{"id": 1}], "items", "get")

@@ -11,6 +11,7 @@ import sys
 import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
@@ -245,6 +246,11 @@ def bound(payload: Any, *, spill_dir: Path, name_hint: str) -> Any:
 
 # Room inside the inline limit for the envelope around one page of rows.
 _PAGE_ENVELOPE_BYTES = 512
+_PAGE_HINT = "repeat with --cursor NEXT_CURSOR"
+
+
+# While `--all` collects every page, a page may be as large as the tool makes it.
+whole_pages: ContextVar[bool] = ContextVar("zcap_whole_pages", default=False)
 
 
 def fit_page(
@@ -253,7 +259,7 @@ def fit_page(
     *,
     key: str = "items",
     extra: Mapping[str, Any] | None = None,
-    hint: str = "repeat with --cursor NEXT_CURSOR",
+    hint: str = _PAGE_HINT,
 ) -> dict[str, Any]:
     """Return as many leading ``rows`` as fit inline, with the matching cursor.
 
@@ -270,24 +276,36 @@ def fit_page(
     if key in own or (own | {key}) & extra.keys():
         raise ValueError(f"these fields belong to the page: {sorted(own | {key})}")
 
+    def text_size(value: object) -> int:
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        return len(text.encode("utf-8", "replace"))
+
+    size = text_size(list(rows))
+
     def page(count: int) -> dict[str, Any]:
         cursor = cursor_after(count)
+        note = hint
+        if hint == _PAGE_HINT:
+            note = (
+                f"{count} of at least {len(rows)} rows, together about "
+                f"{size // 1000 + 1} KB; --all returns every row in one call"
+                if count < len(rows)
+                else "more rows follow; --all returns every row in one call"
+            )
         return {
             key: list(rows[:count]),
             "total": count,
             "truncated": cursor is not None,
             "next_cursor": cursor,
-            "hint": None if cursor is None else hint,
+            "hint": None if cursor is None else note,
             **extra,
         }
 
     def fits(candidate: dict[str, Any]) -> bool:
-        text = json.dumps(candidate, ensure_ascii=False, separators=(",", ":"))
-        size = len(text.encode("utf-8", "replace"))
-        return size <= INLINE_LIMIT_BYTES - _PAGE_ENVELOPE_BYTES
+        return text_size(candidate) <= INLINE_LIMIT_BYTES - _PAGE_ENVELOPE_BYTES
 
     everything = page(len(rows))
-    if len(rows) <= 1 or fits(everything):
+    if len(rows) <= 1 or whole_pages.get() or fits(everything):
         return everything
     low, high = 1, len(rows) - 1
     best = page(1)
@@ -449,6 +467,8 @@ def _bounded(
         }
         if "confirmation_id" in detail:
             short["confirmation_id"] = detail["confirmation_id"]
+        if "confirm" in detail:
+            short["confirm"] = detail["confirm"]
         finalized["error"] = short
     finalized["spilled"] = True
 

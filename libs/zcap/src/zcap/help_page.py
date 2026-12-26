@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from zcap import policy
 from zcap.commands import Command, Option
 
 # A longer page leaves out the flags and names the group pages instead.
@@ -16,20 +17,14 @@ _VALUE_NAMES = {
     "json": "JSON",
     "json-file": "JSON-FILE",
 }
-_BATCH_NOTE = (
-    "Many items: write one JSON object per line into a file, with the flag names as "
-    "keys, and run",
-    "    the command once with --batch FILE. Flags given beside it apply to every "
-    "line. Example line: {example}",
-)
-_BATCH_CHANGES = (
-    "    A batch that changes something first returns one error.preview and one "
-    "error.confirmation_id",
-    "    for all lines; repeat the command with --confirmation-id ID. After a stop, "
-    "the same command continues.",
-)
 _UTILITIES = frozenset({"agent-context", "config", "doctor"})
-_MARKS = {"read": "", "mutation": "  (changes)", "confirmed_mutation": "  (confirm)"}
+_MARKS = {
+    "reads": "",
+    "changes": "  (changes)",
+    "previews": "  (confirm)",
+    "asks": "  (asks)",
+    "refused": "  (not allowed)",
+}
 
 
 def _value(option: Option) -> str:
@@ -51,39 +46,57 @@ def _flag(option: Option) -> str:
     return f"{text}..." if option.multiple else text
 
 
-def _entry(tool: str, command: Command, *, flags: bool) -> list[str]:
+def _effects(tool: str, commands: Sequence[Command]) -> dict[str, policy.Effect]:
+    return policy.effects(tool, ((item.operation, item.mode) for item in commands))
+
+
+def _effect_notes(tool: str, effects: set[policy.Effect]) -> list[str]:
+    lines = {
+        "changes": "(changes): runs at once; --dry-run only shows it.",
+        "previews": (
+            f"(confirm): shows a preview with an ID. Then `{tool} confirm ID [ID...]` "
+            "runs it. Preview several changes in one go (a; b; c), then confirm them."
+        ),
+        "asks": (
+            "(asks): a person decides on the phone. Stop, tell them, and run the "
+            "`confirm` command from the answer after they have decided."
+        ),
+        "refused": "(not allowed): the rules of this machine refuse it.",
+    }
+    return [text for effect, text in lines.items() if effect in effects]
+
+
+def effect_note(tool: str, command: Command) -> str:
+    """One line for the help of a single command; empty for a plain read."""
+    return "".join(_effect_notes(tool, set(_effects(tool, [command]).values())))
+
+
+def _entry(
+    tool: str, command: Command, effect: policy.Effect, *, flags: bool
+) -> list[str]:
     words = [tool, *command.path]
     if flags:
         words += [_flag(option) for option in command.options]
-    lines = [f"  {' '.join(words)}{_MARKS[command.mode]}"]
+    lines = [f"  {' '.join(words)}{_MARKS[effect]}"]
     if command.description:
         lines.append(f"      {command.description.splitlines()[0]}")
     return lines
 
 
-def _notes(tool: str, commands: Sequence[Command], errors: str) -> list[str]:
-    modes = {command.mode for command in commands}
-    lines = [
-        'Output is always one JSON object: {"ok": true, "result": ...}, or '
-        '{"ok": false, "error":',
-        f'{{"code", "message"}}}} on {errors}. A large result is written to the file '
-        "in result.path.",
-    ]
-    if any(command.paginated for command in commands):
-        lines.append(
-            "Lists are paged: repeat with --cursor set to result.next_cursor until it "
-            "is null."
-        )
+def _notes(
+    tool: str,
+    commands: Sequence[Command],
+    effects: set[policy.Effect],
+    errors: str,
+) -> list[str]:
+    lines = [f"Prints one JSON object with result, or with error (on {errors})."]
     if any(option.multiple for command in commands for option in command.options):
-        lines.append("A flag followed by ... can be repeated for several values.")
-    if "mutation" in modes:
-        lines.append("(changes): runs at once. Add --dry-run to see what it would do.")
-    if "confirmed_mutation" in modes:
-        lines += [
-            "(confirm): the first call changes nothing and returns error.preview and "
-            "error.confirmation_id.",
-            "    Repeat the identical command with --confirmation-id ID to run it.",
-        ]
+        lines.append("...: repeat the flag for several values.")
+    if any(command.pages for command in commands):
+        lines.append("Lists show a page. --all returns every row in one call.")
+    elif any(command.paginated for command in commands):
+        lines.append("Lists show a page. Repeat with --cursor NEXT_CURSOR.")
+    lines += _effect_notes(tool, effects)
     batchable = [command for command in commands if command.batchable]
     if batchable:
         option = next(
@@ -97,9 +110,9 @@ def _notes(tool: str, commands: Sequence[Command], errors: str) -> list[str]:
         )
         value = '"..."' if option.value_type in ("string", "path") else "123"
         example = f'{{"{option.name.removeprefix("--")}": {value}}}'
-        lines += [line.replace("{example}", example) for line in _BATCH_NOTE]
-        if any(command.consequential for command in batchable):
-            lines += _BATCH_CHANGES
+        lines.append(
+            f"Many items: --batch FILE, one line per item with its flags: {example}"
+        )
     return lines
 
 
@@ -115,26 +128,28 @@ def render(
     """Return the page of a whole tool or of one command group."""
     inside = [item for item in commands if item.path[: len(group)] == group]
     own = [item for item in inside if item.path[0] not in _UTILITIES] or inside
+    effects = _effects(tool, own)
     lines = [description, ""] if not group else []
 
     def listing(*, flags: bool) -> str:
         return "\n".join(
-            line for item in own for line in _entry(tool, item, flags=flags)
+            line
+            for item in own
+            for line in _entry(tool, item, effects[item.operation], flags=flags)
         )
 
     listed = listing(flags=True)
     complete = bool(group) or len(listed) <= PAGE_LIMIT
     if complete:
-        lines += ["All commands and their flags ([...] is optional):", listed]
+        lines += ["Commands ([...] is optional):", listed]
     else:
         groups = dict.fromkeys(item.path[0] for item in own)
         lines += ["All commands:", listing(flags=False), "", "Flags of a group:"]
         lines += [f"  {tool} {name} --help" for name in groups]
-    lines += ["", *_notes(tool, own, errors)]
+    lines += ["", *_notes(tool, own, set(effects.values()), errors)]
     if not group:
         lines.append(
-            f"Every command also takes --config NAME. `{tool} config list` shows the "
-            f"names; `{tool} doctor` checks the setup."
+            f"Also: --config NAME, `{tool} config list`, `{tool} doctor`."
         )
         if epilog:
             lines.append(epilog)

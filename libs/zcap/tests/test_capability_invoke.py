@@ -82,8 +82,12 @@ def _isolate(tmp_path: Path, monkeypatch) -> None:
 
 
 def _cli_envelope(result) -> dict:
-    encoded = result.stdout or result.stderr
-    return json.loads(encoded)
+    """The envelope without what only the command line adds: the short confirm."""
+    found = json.loads(result.stdout or result.stderr)
+    place = found.get("error") or found.get("result")
+    if isinstance(place, dict) and place.pop("confirm", None) and "error" in found:
+        place["suggestion"] = "review the current preview and use its confirmation ID"
+    return found
 
 
 def _context_from_cli(result) -> dict:

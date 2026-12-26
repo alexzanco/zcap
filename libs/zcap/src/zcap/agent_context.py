@@ -68,6 +68,7 @@ def generate_agent_context(
     command: str | None = None,
     detail: _Detail = "index",
     exit_codes: Mapping[str, int] | None = None,
+    effects: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Generate one progressive-disclosure capability context document."""
     if detail not in {"index", "command", "full"}:
@@ -127,11 +128,15 @@ def generate_agent_context(
                 "two calls: a call without --confirmation-id returns exit 4 "
                 "(confirmation_required) with the current preview and "
                 "confirmation_id; --dry-run returns the same artifact as a "
-                "successful preview. Repeat the identical command with "
-                "--confirmation-id <id> to execute. Changed arguments, preview, "
-                "or prepared fingerprint invalidate the id."
+                "successful preview. Run the `confirm` command from the answer, or "
+                "repeat the identical command with --confirmation-id <id>, to "
+                "execute. Changed arguments, preview, or prepared fingerprint "
+                "invalidate the id. If rules_in_force is present, it says what a "
+                "call really does: changes (at once, no preview), previews, asks (a "
+                "person on the phone) or refused."
             ),
         },
+        **({"rules_in_force": dict(effects)} if effects is not None else {}),
         "query": {
             "flags": ["--command", "--full"],
             "hint": (

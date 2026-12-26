@@ -227,7 +227,7 @@ def test_fit_page_returns_a_short_list_unchanged() -> None:
         "total": 0,
         "truncated": True,
         "next_cursor": "p2",
-        "hint": "repeat with --cursor NEXT_CURSOR",
+        "hint": "more rows follow; --all returns every row in one call",
     }
 
 

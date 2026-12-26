@@ -16,8 +16,9 @@ no protection against a wrong delete. These tools are built to avoid that:
 - **Deterministic.** Every command prints one JSON envelope (`zcap.v3`) with `ok`,
   `operation`, `result` and `warnings`. `--json` is accepted and changes nothing. [Exit codes](docs/cli-contract.md#exit-codes) are fixed.
 - **Safe.** Consequential operations are two-step. The first call, or `--dry-run`,
-  returns a preview and a `confirmation_id`. The command runs only when you repeat
-  it with `--confirmation-id`. Changing any argument invalidates the id.
+  returns a preview and a short ID. `<tool> confirm ID` runs exactly that, once. A
+  [rules file](docs/approval.md) can also let an action run directly, ask you on your
+  phone, or forbid it.
 - **One item or a hundred.** Every command takes `--batch FILE`: one preview and one
   confirmation for all lines, a report of what failed, and the same command continues
   after a stop. No tool has to build this itself.
@@ -66,7 +67,7 @@ Then try it:
 ```bash
 calctl events list --account ACCOUNT --json
 calctl events delete --account ACCOUNT --event-id EVENT_ID --dry-run --json
-calctl events delete --account ACCOUNT --event-id EVENT_ID --confirmation-id ID --json
+calctl confirm ID
 calctl agent-context --json
 ```
 

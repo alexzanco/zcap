@@ -49,7 +49,7 @@ _INVISIBLE = frozenset(
 
 PENDING_SUGGESTION = (
     "Stop now and tell the person that a request waits on their phone. Run the "
-    "identical command again only later, after they have answered. Do not poll and "
+    "same command again only later, after they have answered. Do not poll and "
     "do not change the command."
 )
 
@@ -588,7 +588,7 @@ def authorize(
             "tell the person; only they should change the rules file",
         )
     decision, rule = rules.decide(capability, operation, mode)
-    if decision == "allow":
+    if decision in ("allow", "run"):
         return {"decided_by": "rule", "rule": rule}
     if decision == "never":
         raise refuse(

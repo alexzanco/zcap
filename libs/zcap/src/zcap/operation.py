@@ -505,6 +505,16 @@ class OperationRegistry:
             if prepared is not None
             else None
         )
+        confirmed = confirmation_id is not None
+        if (
+            operation.requires_confirmation
+            and not confirmed
+            and not dry_run
+            and decided is None
+            and policy.without_preview(self.capability, name, operation._mode)
+        ):
+            # A person chose this in the rules file, which is applied below.
+            confirmation_id = current_confirmation_id
         if operation.requires_confirmation and (
             dry_run
             or not isinstance(confirmation_id, str)
@@ -570,7 +580,7 @@ class OperationRegistry:
                 dry_run=True,
             )
 
-        matched = operation.requires_confirmation
+        matched = operation.requires_confirmation and confirmed
         rules = policy.load() if decided is None else None
         if decided:
             detail = {**detail, **decided}
