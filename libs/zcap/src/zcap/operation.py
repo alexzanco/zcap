@@ -667,3 +667,11 @@ class OperationRegistry:
         if operation.mutates:
             result["invocation_id"] = invocation_id
         return result
+
+__all__ = [
+    "Operation",
+    "OperationRegistry",
+    "PreparedOperation",
+    "OperationOutcome",
+    "ExecutionContext",
+]

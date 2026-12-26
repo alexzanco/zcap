@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -209,7 +210,43 @@ def _clip(value: object, limit: int) -> str:
     return text
 
 
-def _without_payload(payload: Mapping[str, Any], reason: str) -> dict[str, Any]:
+_PLAIN_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,39}")
+
+
+def _non_finite_field(value: object, path: str, depth: int = 0) -> str | None:
+    """Return where the first NaN or Infinity is, without repeating any value.
+
+    A key that does not look like a field name is written as ``*``: keys can be
+    data, such as an address.
+    """
+    if isinstance(value, float):
+        return None if math.isfinite(value) else path
+    if depth == 32:
+        return None
+    if isinstance(value, Mapping):
+        items = (
+            (
+                f".{key}"
+                if isinstance(key, str) and _PLAIN_KEY.fullmatch(key)
+                else ".*",
+                item,
+            )
+            for key, item in value.items()
+        )
+    elif isinstance(value, list | tuple):
+        items = ((f"[{index}]", item) for index, item in enumerate(value))
+    else:
+        return None
+    for step, item in items:
+        found = _non_finite_field(item, path + step, depth + 1)
+        if found is not None:
+            return found
+    return None
+
+
+def _without_payload(
+    payload: Mapping[str, Any], reason: str, field: str | None = None
+) -> dict[str, Any]:
     """Report an outcome whose content cannot be written, without changing it.
 
     A mutation that ran (it carries an invocation id) stays a success: reporting
@@ -235,14 +272,19 @@ def _without_payload(payload: Mapping[str, Any], reason: str) -> dict[str, Any]:
             "operation": operation,
             "result": {"outcome_available": False},
             "warnings": [
-                f"the change was made but its result {reason}; do not run it again"
+                f"the change was made but its result {reason}"
+                + (f" ({field} is not a finite number)" if field else "")
+                + "; do not run it again"
             ],
             "dry_run": False,
             "status": "partial" if status == "ok" else _clip(status, 128),
             "invocation_id": _clip(payload["invocation_id"], 128),
         }
     else:
-        failure = fail(operation, RuntimeError("internal error"))
+        message = "internal error"
+        if field:
+            message += f": {field} is not a finite number"
+        failure = fail(operation, RuntimeError(message))
     return {**failure, "contract": CONTRACT}
 
 
@@ -262,7 +304,11 @@ def complete(payload: dict[str, Any]) -> dict[str, Any]:
             return json.loads(text.encode("utf-8", "replace"))
         return versioned
     except Exception:
-        return _without_payload(payload, "could not be encoded")
+        try:
+            field = _non_finite_field(payload.get("result"), "result")
+        except Exception:
+            field = None
+        return _without_payload(payload, "could not be encoded", field)
 
 
 def _bounded(
@@ -422,3 +468,12 @@ def emit(envelope: dict[str, Any], exit_code: int) -> NoReturn:
         json.dumps(envelope, ensure_ascii=False, separators=(",", ":")) + "\n",
     )
     raise SystemExit(exit_code)
+
+__all__ = [
+    "CONTRACT",
+    "INLINE_LIMIT_BYTES",
+    "STANDARD_EXIT_CODES",
+    "ok",
+    "fail",
+    "read_result",
+]

@@ -238,3 +238,10 @@ def make_gws_dispatch(
         return run_gws([*subcommand, *params(args)], config_dir=config_dir)
 
     return dispatch
+
+__all__ = [
+    "GwsCredentials",
+    "gws_config_dir",
+    "run_gws",
+    "make_gws_dispatch",
+]

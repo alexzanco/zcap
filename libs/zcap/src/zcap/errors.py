@@ -47,3 +47,11 @@ class ConfigError(ZcapError):
     """Capability configuration is missing or invalid."""
 
     code = "invalid_input"
+
+__all__ = [
+    "ZcapError",
+    "ConfigError",
+    "VendorError",
+    "VendorUnavailable",
+    "UncertainOutcome",
+]

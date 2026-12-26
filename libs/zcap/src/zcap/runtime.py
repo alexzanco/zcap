@@ -181,3 +181,10 @@ class CapabilityRuntime:
         """Invoke, print the finalized envelope, and exit."""
         result = self.invoke(request)
         envelope.emit(result.envelope, result.exit_code)
+
+__all__ = [
+    "CapabilityConfiguration",
+    "InvocationResult",
+    "OnboardingMode",
+    "OperationRequest",
+]

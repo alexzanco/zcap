@@ -6,7 +6,8 @@ A capability packages one business domain as an agent-native, audited,
 confirmation-bound capability CLI. A [skill](../CONTEXT.md) supplies judgment;
 the capability CLI owns mechanics and policy; `zcap` supplies the shared lifecycle
 and bounded envelopes. See [Architecture](architecture.md) for the full three-layer
-shape and [CONTEXT.md](../CONTEXT.md) for the terms used here.
+shape and [CONTEXT.md](../CONTEXT.md) for the terms used here. Import only the
+names in [PUBLIC-API.md](PUBLIC-API.md); they stay stable in 1.x.
 
 ## 2. The minimal capability
 
@@ -52,7 +53,8 @@ The operation exits `0` and emits this real envelope:
 ```
 
 `agent-context` describes the operation, flags, return shape, envelope contract,
-exit codes, and `skill://helloctl` knowledge pointer. It is the machine-readable
+[exit codes](cli-contract.md#exit-codes), and `skill://helloctl` knowledge
+pointer. It is the machine-readable
 contract an agent should inspect instead of scraping human help.
 
 No configuration file was needed because every `HelloConfig` field has a default.
@@ -189,7 +191,7 @@ need cross-field validation or a shared domain type. `Annotated` plus Pydantic
 Pydantic constraints such as lengths, patterns, numeric bounds, formats, and
 list element schemas automatically surface in each agent-context flag's `schema`.
 List-valued CLI flags also advertise `repeatable: true` when each occurrence adds
-one element. When `CliFlag` changes the public name, detailed schema v3 also emits
+one element. When `CliFlag` changes the public name, detailed schema v4 also emits
 `input_name` with the canonical `OperationRequest.raw_args` field name; for
 example, `--limit` may declare `input_name: "max_results"`.
 
@@ -391,12 +393,21 @@ def test_agent_context_matches_committed_snapshot():
 ```
 
 When an operation, flag, example, return shape, or trait changes, the unified diff
-is the breaking-change detector. Regenerate deliberately, review the diff, and
+is the breaking-change detector. To write the snapshot again, run this from the
+repository root, with your capability's name:
+
+```bash
+uv run python -c "from zcap.testing import regenerate_agent_context_snapshot as r; \
+from taskctl.capability import taskctl; \
+r(taskctl.cli(), 'capabilities/taskctl/tests/agent_context.snapshot.json')"
+```
+
+Regenerate deliberately, review the diff, and
 commit the snapshot with the intended surface change. `taskctl` is the full example
 for configuration, dependencies, all three operation modes, Google onboarding,
 auditing, and this snapshot seam; `mailctl` and `calctl` use the same derived style.
 
-Schema v3 uses progressive disclosure: ordinary `agent-context --json` returns an
+Schema v4 uses progressive disclosure: ordinary `agent-context --json` returns an
 inline `detail: "index"` discovery record; `--command <path>` returns
 `detail: "command"` with one complete operation; and `--full` returns
 `detail: "full"` with the full contract. Detailed records add per-flag `schema`

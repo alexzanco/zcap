@@ -56,3 +56,9 @@ def run_doctor(
     )
     exit_code = envelope.EXIT_OK if all_ok else envelope.EXIT_VENDOR_UNAVAILABLE
     return finalized_result(capability, "doctor", payload, exit_code)
+
+__all__ = [
+    "DoctorCheck",
+    "check_binary",
+    "check_importable",
+]

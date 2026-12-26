@@ -310,3 +310,11 @@ def read_mutation_invocations(
             )
         )
     return sorted(invocations, key=lambda invocation: invocation.at)
+
+__all__ = [
+    "record",
+    "read_mutation_invocations",
+    "MutationInvocation",
+    "AuditRow",
+    "audit_db_path",
+]

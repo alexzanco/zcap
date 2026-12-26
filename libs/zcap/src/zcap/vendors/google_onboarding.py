@@ -281,3 +281,7 @@ def register_google_onboarding(
             context.say(f"all_ok: {str(bool(doctor.get('all_ok'))).lower()}")
 
         declaration.register_setup_flow(google_setup)
+
+__all__ = [
+    "register_google_onboarding",
+]

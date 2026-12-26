@@ -1,12 +1,12 @@
 # Capability CLI contract (`zcap-cli.v1`)
 
-This contract binds `mailctl`, `calctl`, and future capability CLIs. Its
+This contract binds every capability CLI. Its
 declarative registry and context model keep human help, machine discovery, and
 runtime dispatch derived from one command declaration.
 
 ## Versions and streams
 
-`zcap-cli.v1`, `agent-context` schema v3, and envelope `zcap.v3` are independent
+`zcap-cli.v1`, `agent-context` schema v4, and envelope `zcap.v3` are independent
 versions. Successful data, confirmation-required artifacts, and dry-run
 previews go to stdout. Invalid input, vendor failures, and internal diagnostics
 go to stderr. Every complete inline envelope is at most 4096 bytes.
@@ -22,7 +22,7 @@ An envelope that would exceed the bound moves its `result` (or `error.details`)
 to a private file and carries `spilled: true`; the value is then a
 `{path, hash, bytes}` receipt, and the file holds the bare value, not an
 envelope. Never infer this from the shape of `result`. Python callers use
-`zcap.read_result(envelope)`. If even that envelope is too large, warnings move
+`zcap.read_result(envelope)`, which follows the file and checks its hash. If even that envelope is too large, warnings move
 to a file too and `warning_count` says how many there were. Automatic spill files
 are kept in a capability's `results/` directory for at least 7 days and pruned
 by age at a later spill. Explicit `--deliver file:<path>` targets are never
@@ -30,7 +30,31 @@ pruned.
 
 Text that is not valid Unicode is replaced with `?`. NaN and Infinity are never
 emitted: a read fails with `internal_error`, and a completed mutation reports
-`status: "partial"` with `outcome_available: false`.
+`status: "partial"` with `outcome_available: false`. The message of the error, or
+the warning, names the first such field, for example `result.items[1].score`. A
+key that could be data is written as `*`. A declared result model may turn these
+values into `null` before this check.
+
+## Exit codes
+
+This is the one table of exit codes. Other documents refer to it.
+
+| Exit | Meaning | Error codes |
+| --- | --- | --- |
+| 0 | Success, including a dry run and a partial result | none |
+| 2 | Invalid input | `invalid_input`, `unknown_operation`, `idempotency_conflict` |
+| 3 | Not found | `not_found` |
+| 4 | Confirmation required; the preview is in the envelope | `confirmation_required` |
+| 7 | A vendor could not be reached; also a failed `doctor` check | `vendor_unavailable` |
+| 9 | A vendor failed | `vendor_error` |
+| 10 | Internal error, and every code not listed here | `internal_error`, `uncertain_outcome`, others |
+
+A capability may declare more codes for its own outcome statuses, from 1 to 125
+and outside this table. `agent-context` lists them in `exit_codes`.
+
+Two human commands are outside the envelope contract. `<tool> setup` exits 0, 2
+when it stops, or 130 when interrupted. `zcap` exits 0, 1 on failure, or 2 on
+wrong usage.
 
 ## Retries
 
@@ -56,7 +80,7 @@ Structured errors contain `code` and `message`, plus `valid_values`,
 provide them. They never contain tracebacks, raw vendor output, credentials, or
 personal payloads.
 
-Detailed schema-v3 flags include `input_name` when the public flag differs from the
+Detailed schema-v4 flags include `input_name` when the public flag differs from the
 canonical operation input field. A transport selecting that command path passes
 canonical values to `Capability.invoke()` and does not reimplement defaults,
 fixed arguments, or onboarding.
@@ -99,4 +123,28 @@ identity/policy projection. Onboarding is the only save mechanism.
 Feedback is not a capability interface until a trusted configured consumer exists.
 
 Jobs and `--wait` are **conditional** on a real submit/poll provider operation.
-Neither current capability has one, so no speculative job ledger exists.
+No current capability has one, so no speculative job ledger exists.
+
+## Stability in 1.x
+
+From `zcap-python` 1.0, these stay compatible in every 1.x release:
+
+- the flags and verbs named above, and what they mean;
+- the envelope keys `contract`, `ok`, `operation`, `result`, `error`,
+  `warnings`, `dry_run`, `status`, `invocation_id`, `spilled` and
+  `warning_count`, and the error keys `code`, `message`, `retryable`,
+  `valid_values`, `suggestion`, `help_command`, `details`, `preview` and
+  `confirmation_id`;
+- the spill receipt `{path, hash, bytes}`, where `hash` is the SHA-256 of the
+  file, and the `--deliver file:` receipt `{delivered, path, bytes, hash}`;
+- the exit codes;
+- the `agent-context` schema v4.
+
+A release may add keys, flags, codes and fields. Ignore the ones you do not know.
+A change that breaks one of these needs a new contract or schema version.
+
+Not stable: message and warning texts, the value of a confirmation ID, spill file
+names, and the inside of the state folder. The commands and results of one tool
+belong to that tool's own version and `agent-context` snapshot.
+
+The Python side is in [PUBLIC-API.md](PUBLIC-API.md).

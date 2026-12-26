@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "libs/zcap/src/zcap/scaffold/templates/pyproject.toml.template"
-REQUIREMENT = re.compile(r'"zcap-python>=([0-9.]+),<([0-9.]+)"')
+REQUIREMENT = re.compile(r'"zcap-python>=([0-9.]+(?:rc[0-9]+)?),<([0-9.]+)"')
 
 
 def main() -> int:
