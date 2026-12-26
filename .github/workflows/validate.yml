@@ -27,11 +27,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Sync workspace
-        run: uv sync --all-packages --locked
+        run: uv sync --all-packages --all-extras --locked
 
       - name: Audit locked dependencies
         run: |
-          uv export --locked --all-packages --all-groups --no-hashes --no-emit-workspace -o "$RUNNER_TEMP/requirements.txt"
+          uv export --locked --all-packages --all-groups --all-extras --no-hashes --no-emit-workspace -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
 
       - name: Lint

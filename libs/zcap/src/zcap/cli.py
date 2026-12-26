@@ -17,6 +17,11 @@ from zcap.delivery import check_delivery_target, deliver
 from zcap.errors import ConfigError, ZcapError
 from zcap.runtime import InvocationResult, OperationRequest, finalized_result
 
+# Set by the framework, so never passed to a handler as one of its arguments.
+SHARED_ARGUMENTS = frozenset(
+    {"json", "deliver", "config", "dry_run", "confirmation_id", "all"}
+)
+
 
 class _ParseError(ConfigError):
     pass
@@ -263,10 +268,12 @@ class CapabilityCli:
         request: OperationRequest,
         result: InvocationResult,
         identity: str | None = None,
+        phrase: Callable[[str], str] | None = None,
     ) -> InvocationResult:
         """Store a command that waits, so that a short id is enough to run it.
 
-        ``identity`` is an id that is stored already and still valid.
+        ``identity`` is an id that is stored already and still valid. ``phrase``
+        says how to confirm an id when the caller has no command line.
         """
         full = result.unbounded or result.envelope
         place = full.get("result") if request.dry_run else full.get("error")
@@ -288,14 +295,18 @@ class CapabilityCli:
         except Exception as error:  # --confirmation-id still works
             envelope.debug_traceback(error)
             return result
-        words = f"{self.capability} confirm {identity}"
+        if phrase is None:
+            words = f"{self.capability} confirm {identity}"
+            step = f"run: {words}"
+        else:
+            words = step = phrase(identity)
         place = {**place, "confirm": words}
         if not request.dry_run:
             place["suggestion"] = (
                 "Stop now and tell the person that a request waits on their phone. "
-                f"Only after they have answered, run: {words}. Do not poll."
+                f"Only after they have answered, {step}. Do not poll."
                 if waits
-                else f"check the preview, then run: {words}"
+                else f"check the preview, then {step}"
             )
         full = {**full, "result" if request.dry_run else "error": place}
         return finalized_result(
@@ -317,31 +328,7 @@ class CapabilityCli:
             raise _ParseError(
                 usage, help_command=f"{self.capability} confirm --help"
             )
-        if len(identities) != len(set(identities)):
-            raise _ParseError("nothing has run: an id is repeated")
-        outcomes: list[tuple[str, InvocationResult]] = []
-        for identity in identities:
-            try:
-                request, claimed = pending.claim(
-                    self.capability, identity, self._by_path
-                )
-            except ZcapError as error:
-                result = error_result(self.capability, "confirm", error)
-            else:
-                result = self._invoke_operation(request)
-                freed = pending.finish(claimed, request, result)
-                command = self._by_path[request.command_path or ()]
-                result = self._offer_confirm(
-                    command, request, result, identity if freed else None
-                )
-            outcomes.append((identity, result))
-            code = (result.envelope.get("error") or {}).get("code")
-            if result.exit_code != envelope.EXIT_OK and code != "approval_pending":
-                break  # a later change may depend on this one
-        if len(identities) == 1:
-            final = outcomes[0][1]
-        else:
-            final = self._confirmed_together(identities, outcomes)
+        final = self.confirm_ids(identities)
         text = (
             json.dumps(final.envelope, ensure_ascii=False, separators=(",", ":"))
             + "\n"
@@ -352,6 +339,43 @@ class CapabilityCli:
         }:
             return ProcessResult(final.exit_code, stdout=text)
         return ProcessResult(final.exit_code, stderr=text)
+
+    def confirm_ids(
+        self,
+        identities: Sequence[str],
+        *,
+        phrase: Callable[[str], str] | None = None,
+        allowed: Callable[[Command, str], str | None] | None = None,
+    ) -> InvocationResult:
+        """Run stored previews in order and stop at the first problem.
+
+        ``allowed`` gets the command and the configuration name of a preview and
+        returns why this caller may not run it. The preview is then kept.
+        """
+        if len(identities) != len(set(identities)):
+            raise _ParseError("nothing has run: an id is repeated")
+        outcomes: list[tuple[str, InvocationResult]] = []
+        for identity in identities:
+            try:
+                request, claimed = pending.claim(
+                    self.capability, identity, self._by_path, allowed
+                )
+            except ZcapError as error:
+                result = error_result(self.capability, "confirm", error)
+            else:
+                result = self._invoke_operation(request)
+                freed = pending.finish(claimed, request, result)
+                command = self._by_path[request.command_path or ()]
+                result = self._offer_confirm(
+                    command, request, result, identity if freed else None, phrase
+                )
+            outcomes.append((identity, result))
+            code = (result.envelope.get("error") or {}).get("code")
+            if result.exit_code != envelope.EXIT_OK and code != "approval_pending":
+                break  # a later change may depend on this one
+        if len(identities) == 1:
+            return outcomes[0][1]
+        return self._confirmed_together(identities, outcomes)
 
     def _confirmed_together(
         self, identities: Sequence[str], outcomes: list[tuple[str, InvocationResult]]
@@ -391,6 +415,25 @@ class CapabilityCli:
         complete = done == len(identities) and all("status" not in r for r in rows)
         response["status"] = "ok" if complete else "partial"
         return finalized_result(self.capability, "confirm", response, envelope.EXIT_OK)
+
+    def execute(
+        self,
+        command: Command,
+        request: OperationRequest,
+        *,
+        all_rows: bool = False,
+        phrase: Callable[[str], str] | None = None,
+    ) -> InvocationResult:
+        """Run one parsed command. The command line and MCP both end here."""
+        if command.pages and all_rows:
+            if request.batch is not None:
+                raise _ParseError("--all does not work with --batch")
+            return pages.collect(
+                self.capability, self._invoke_operation, command, request
+            )
+        return self._offer_confirm(
+            command, request, self._invoke_operation(request), phrase=phrase
+        )
 
     def _process(
         self, argv: Sequence[str], *, hidden_input: Callable[[str], str] | None
@@ -437,18 +480,10 @@ class CapabilityCli:
             delivery = getattr(parsed, "deliver", "stdout")
             if command.returns_data:
                 check_delivery_target(delivery)
-            reserved = {
-                "json",
-                "deliver",
-                "config",
-                "dry_run",
-                "confirmation_id",
-                "all",
-            }
             raw_args = {
                 option.destination: getattr(parsed, option.destination)
                 for option in command.options
-                if option.destination not in reserved
+                if option.destination not in SHARED_ARGUMENTS
                 and hasattr(parsed, option.destination)
             }
             if command.hidden_input_argument:
@@ -485,16 +520,9 @@ class CapabilityCli:
                 batch=self._read_batch(source) if source is not None else None,
                 command_path=command.path,
             )
-            if command.pages and getattr(parsed, "all", False):
-                if request.batch is not None:
-                    raise _ParseError("--all does not work with --batch")
-                result = pages.collect(
-                    self.capability, self._invoke_operation, command, request
-                )
-            else:
-                result = self._offer_confirm(
-                    command, request, self._invoke_operation(request)
-                )
+            result = self.execute(
+                command, request, all_rows=getattr(parsed, "all", False)
+            )
             encoded = (
                 json.dumps(result.envelope, ensure_ascii=False, separators=(",", ":"))
                 + "\n"
@@ -555,8 +583,40 @@ class CapabilityCli:
             return " ".join([*arguments[:index], "--limit"])
         return None
 
+    def _serve_mcp(self, arguments: Sequence[str]) -> ProcessResult:
+        """``<tool> mcp``. Returns only for help, a wrong call or a missing extra."""
+        parser = _Parser(
+            prog=f"{self.capability} mcp",
+            description="Serve this tool as an MCP server over stdin and stdout.",
+        )
+        parser.add_argument(
+            "--config",
+            default="default",
+            help="Capability configuration of the server.",
+        )
+        if "--help" in arguments or "-h" in arguments:
+            return ProcessResult(0, stdout=parser.format_help())
+        try:
+            name = parser.parse_args(arguments).config
+            config.validate_local_name(name, kind="configuration")
+            try:
+                from zcap import mcp_server
+            except ImportError as error:
+                envelope.debug_traceback(error)
+                raise ConfigError(
+                    "MCP needs an extra package: install 'zcap-python[mcp]'"
+                ) from error
+            mcp_server.serve(self, name)
+        except ZcapError as error:
+            return self._error_result("mcp", error)
+        return ProcessResult(0)
+
     def run(self, argv: Sequence[str] | None = None) -> NoReturn:
-        result = self.invoke(sys.argv[1:] if argv is None else argv)
+        arguments = list(sys.argv[1:] if argv is None else argv)
+        if arguments[:1] == ["mcp"]:
+            result = self._serve_mcp(arguments[1:])
+        else:
+            result = self.invoke(arguments)
         if result.stdout:
             envelope.write(sys.stdout, result.stdout)
         if result.stderr:
