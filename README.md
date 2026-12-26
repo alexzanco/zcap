@@ -126,6 +126,7 @@ uv run pytest -q
 ```
 
 More: [configuration and deployment](docs/configuration-and-deployment.md),
+[phone approval (experimental)](docs/approval.md),
 [agent evals](docs/evals.md), [domain language](CONTEXT.md),
 [decision records](docs/adr/), [releasing](docs/RELEASING.md),
 [contributing](CONTRIBUTING.md), [security policy](SECURITY.md).

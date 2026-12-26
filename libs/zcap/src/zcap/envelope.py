@@ -34,15 +34,16 @@ STANDARD_EXIT_CODES = {
     "vendor_error": EXIT_VENDOR_ERROR,
     "internal_error": EXIT_INTERNAL_ERROR,
 }
-# Kept for later releases: nothing returns these codes or names yet.
-_FUTURE_EXIT_CODES = {
+# Returned only when a rules file exists, so they are not in the table that
+# every tool's agent-context repeats.
+_APPROVAL_EXIT_CODES = {
     "approval_pending": 5,
     "approval_denied": 6,
     "policy_denied": 6,
     "approval_unavailable": 8,
 }
 RESERVED_EXIT_CODES = frozenset(
-    {*STANDARD_EXIT_CODES.values(), *_FUTURE_EXIT_CODES.values()}
+    {*STANDARD_EXIT_CODES.values(), *_APPROVAL_EXIT_CODES.values()}
 )
 
 INLINE_LIMIT_BYTES = 4096
@@ -55,8 +56,9 @@ _EXIT_CODES = {
     **{name: code for name, code in STANDARD_EXIT_CODES.items() if name != "ok"},
     "unknown_operation": EXIT_INVALID_INPUT,
     "idempotency_conflict": EXIT_INVALID_INPUT,
+    **_APPROVAL_EXIT_CODES,
 }
-RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES, *_FUTURE_EXIT_CODES})
+RESERVED_EXIT_NAMES = frozenset({"ok", *_EXIT_CODES})
 RETRYABLE_CODES = frozenset({"vendor_unavailable"})
 
 
