@@ -25,6 +25,9 @@ dependencies = [
     "pyyaml",
 ]
 
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
+
 [project.urls]
 Documentation = "https://github.com/alexzanco/zcap/tree/main/docs"
 Repository = "https://github.com/alexzanco/zcap"

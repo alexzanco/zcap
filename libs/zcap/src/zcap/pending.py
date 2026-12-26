@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from zcap import batch, config
@@ -68,7 +69,10 @@ def _refuse(message: str) -> ZcapError:
 
 
 def claim(
-    capability: str, identity: str, commands: dict[tuple[str, ...], Command]
+    capability: str,
+    identity: str,
+    commands: dict[tuple[str, ...], Command],
+    allowed: Callable[[Command, str], str | None] | None = None,
 ) -> tuple[OperationRequest, Path]:
     """Take a stored request, so that no other process can run it too."""
     if not _ID.fullmatch(identity):
@@ -96,6 +100,11 @@ def claim(
         ):
             os.rename(claimed, path)
             raise _refuse(f"run it in {stored['directory']}, where it was previewed")
+        if allowed is not None:
+            reason = allowed(command, stored["config_name"])
+            if reason is not None:
+                os.rename(claimed, path)
+                raise _refuse(reason)
         return (
             OperationRequest(
                 operation=stored["operation"],
