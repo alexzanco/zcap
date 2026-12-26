@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from zcap import Capability, OperationRequest
 from zcap.doctor import DoctorCheck
@@ -157,3 +157,61 @@ def test_only_one_setup_flow_can_be_registered() -> None:
 
     with pytest.raises(ValueError, match="one setup flow per capability"):
         capability.register_setup_flow(flow)
+
+
+class _RerunConfig(BaseModel):
+    token: SecretStr
+    other: SecretStr | None = None
+    region: str = "eu"
+    board: str
+    accounts: dict[str, str] = {}
+
+
+def _write_rerun_config(home: Path, text: str) -> Path:
+    path = home / "democtl" / "default.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+    path.chmod(0o600)
+    return path
+
+
+def test_setup_again_replaces_only_what_the_person_types(isolated_homes: Path) -> None:
+    path = _write_rerun_config(
+        isolated_homes,
+        "token: rejected-token\nother: keep-me\nregion: us\nboard: b1\n"
+        "accounts:\n  a: b\n",
+    )
+    capability = Capability("democtl", config=_RerunConfig)
+    io, emitted, prompts, hidden_prompts = scripted_io(
+        ["", "y", "", ""], hidden_answers=["new-token", ""]
+    )
+
+    assert capability.setup(io) == 0
+
+    assert yaml.safe_load(path.read_text()) == {
+        "token": "new-token",
+        "other": "keep-me",
+        "region": "us",
+        "board": "b1",
+        "accounts": {"a": "b"},
+    }
+    assert any("region [us]" in prompt for prompt in prompts)
+    assert all("Enter keeps" in prompt for prompt in hidden_prompts)
+    shown = [*emitted, *prompts, *hidden_prompts]
+    assert all("keep-me" not in line and "rejected-token" not in line for line in shown)
+
+
+def test_setup_again_over_an_unreadable_configuration_starts_from_defaults(
+    isolated_homes: Path,
+) -> None:
+    path = _write_rerun_config(isolated_homes, "token: '**********'\nboard: b1\n")
+    capability = Capability("democtl", config=_RerunConfig)
+    io, _, prompts, hidden_prompts = scripted_io(
+        ["", "y", "", "b2"], hidden_answers=["new-token", ""]
+    )
+
+    assert capability.setup(io) == 0
+
+    assert yaml.safe_load(path.read_text())["token"] == "new-token"
+    assert any("region [eu]" in prompt for prompt in prompts)
+    assert all("Enter keeps" not in prompt for prompt in hidden_prompts)

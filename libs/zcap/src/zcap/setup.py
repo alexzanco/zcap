@@ -165,31 +165,49 @@ def default_setup_flow(context: SetupContext) -> None:
         path = config.config_path(context.capability_name, name)
     except ConfigError as error:
         raise SetupAbort(str(error)) from error
-    if path.exists() and not context.confirm(
-        f"configuration {name!r} exists — overwrite?", default=False
-    ):
-        raise SetupAbort("keeping existing configuration")
+    current: BaseModel | None = None
+    if path.exists():
+        if not context.confirm(
+            f"configuration {name!r} exists — change it?", default=False
+        ):
+            raise SetupAbort("keeping existing configuration")
+        try:
+            current = config.load_config(
+                context.capability_name, name, context.config_schema
+            )
+        except ConfigError as error:
+            context.say(f"cannot keep any current value: {error}")
 
     raw: dict[str, object] = {}
     hidden_answers: list[str] = []
     for field_name, field in fields.items():
+        kept = None if current is None else getattr(current, field_name)
         if supported[field_name] is None:
+            if current is not None:
+                raw[field_name] = kept
             continue
         default = _field_default(field)
+        shown_default: str | None = None
         has_default = default is not PydanticUndefined
         prompt_name = field_name
         if is_secret_key(field_name) or supported[field_name] in {
             SecretStr,
             SecretBytes,
         }:
-            answer = context.ask_hidden(f"{prompt_name}: ")
+            hint = " (Enter keeps the current value)" if kept is not None else ""
+            answer = context.ask_hidden(f"{prompt_name}{hint}: ")
             if answer:
                 hidden_answers.append(answer)
         else:
+            shown = kept if current is not None else default
             shown_default = (
-                str(default) if has_default and default is not None else None
+                None if shown is None or shown is PydanticUndefined else str(shown)
             )
             answer = context.ask(prompt_name, default=shown_default)
+        if current is not None and answer in ("", shown_default):
+            # The value itself, not its text form, goes back into the file.
+            raw[field_name] = kept
+            continue
         if answer == "":
             if has_default or not field.is_required():
                 continue
@@ -225,9 +243,10 @@ def default_setup_flow(context: SetupContext) -> None:
     context.say(f"Next: {next_step}")
 
 
-def _write_error(capability_name: str, error: ConfigError) -> int:
-    result = error_result(capability_name, "setup", error)
-    sys.stderr.write(
+def _write_error(capability: Any, error: ConfigError) -> int:
+    result = error_result(capability.capability, "setup", error)
+    stream = sys.stdout if capability._errors_to_stdout else sys.stderr
+    stream.write(
         json.dumps(result.envelope, ensure_ascii=False, separators=(",", ":")) + "\n"
     )
     return result.exit_code
@@ -239,7 +258,7 @@ def run_setup(capability: Any, *, io: SetupIo | None = None) -> int:
     selected_io = io or SetupIo.terminal()
     if not selected_io.interactive:
         return _write_error(
-            capability.capability,
+            capability,
             ConfigError(
                 "setup is interactive and requires a terminal; agents must use "
                 "agent-context and the declared operations — see SETUP.md"

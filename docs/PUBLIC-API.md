@@ -48,6 +48,7 @@ The names to start with.
 - `VendorUnavailable`: a vendor tool could not be reached.
 - `UncertainOutcome`: a change may or may not have been applied.
 - `read_result`: returns the result of an envelope, following a spill file.
+- `fit_page`: cuts list rows to the inline limit and keeps the cursor.
 - `check_binary`: doctor check for a program on `PATH`.
 - `check_importable`: doctor check for a Python module.
 - `register_google_onboarding`: adds the Google account setup operations.
@@ -109,6 +110,7 @@ A check that raises counts as failed under its function name, and the others sti
 - `STANDARD_EXIT_CODES`: the exit codes by name.
 - `ok`: builds a success envelope.
 - `fail`: builds an error envelope.
+- `fit_page`: cuts list rows to the inline limit and keeps the cursor.
 - `read_result`: returns the result of an envelope, following a spill file.
 
 ### `zcap.errors`

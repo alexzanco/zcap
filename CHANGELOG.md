@@ -19,6 +19,13 @@ tools and the library no longer have to be updated together.
   configuration, so it can test a login.
 - zcap-python: An unexpected error names the exception type in `suggestion`, and
   `ZCAP_DEBUG=1` writes its traceback to stderr.
+- zcap-python: `VendorUnavailable(..., not_applied=True)` states that a change was certainly
+  not applied. It then stays `vendor_unavailable` and retryable. Without it, a change is
+  still `uncertain_outcome`.
+- zcap-python: `Capability(..., errors_to_stdout=True)` writes error envelopes to stdout.
+  The default stays stderr.
+- zcap-python: `fit_page` keeps as many list rows as fit inline, with the matching
+  `next_cursor`.
 
 ### Changed
 - zcap-python (breaking for a tool that uses one): exit codes 5, 6 and 8, the names
@@ -37,6 +44,11 @@ tools and the library no longer have to be updated together.
   missing but required, or invalid.
 - zcap-python: A doctor check that raises fails alone. Before, `doctor` lost the results
   of all checks.
+- zcap-python: A `--confirmation-id` that is not ASCII counts as a wrong id. Before, the
+  command failed with `internal_error`.
+- zcap-python: When the default setup changes an existing configuration, Enter keeps the
+  current value of a field. Before, it dropped optional secrets, went back to schema
+  defaults and could store an empty required value.
 
 ## zcap-python 1.0.0rc1 — 2026-12-25
 
