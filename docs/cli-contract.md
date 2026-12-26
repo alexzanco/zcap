@@ -168,6 +168,9 @@ rules once. Put it into the instructions of an agent, for example `AGENTS.md`, a
 agent needs no `--help` calls. Print it again after an update or a change of the rules
 file. This is experimental.
 
+The `zcap` command comes with `uv tool install zcap-python`. Installing a tool such as
+`zcap-mailctl` alone does not put it on the path.
+
 ## Whole lists: `--all`
 
 A list shows one page of at most 4096 bytes, so a careless call cannot fill the
