@@ -4,12 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Before 1.0,
 minor versions may carry breaking changes; these are marked accordingly.
 
-Versions are per-package. `zcap-python` (the `zcap` library) is at `1.0.0`;
+Versions are per-package. `zcap-python` (the `zcap` library) is at `1.1.0`;
 `zcap-mailctl` is at `0.7.1`, `zcap-calctl` and `zcap-taskctl` at `0.6.1`, and
 `zcap-clickupctl` and `zcap-wactl` at `0.4.1`. Entries before 0.6.0 use the old
 distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
+
+## zcap-python 1.1.0 — 2026-12-28
+
+Only the library is released. The tools allow it already: `uv tool upgrade zcap-mailctl`
+(or another tool) brings it in.
 
 ### Changed
 - zcap-python: `<tool> setup` exits 7, like `doctor`, when its final `doctor` check
