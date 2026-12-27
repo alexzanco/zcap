@@ -54,6 +54,8 @@ def test_setup_renders_qr_without_emitting_the_raw_payload(
 ) -> None:
     monkeypatch.setenv("ZCAP_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("ZCAP_STATE_HOME", str(tmp_path / "state"))
+    (tmp_path / "browsers" / "chromium-1").mkdir(parents=True)  # for doctor
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path / "browsers"))
     import wactl.capability as capability_module
 
     monkeypatch.setattr(capability_module, "WaBrowser", FakeLoginBrowser)
@@ -114,6 +116,8 @@ def test_setup_keeps_same_account_aliases_separate_by_configuration(
 ) -> None:
     monkeypatch.setenv("ZCAP_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("ZCAP_STATE_HOME", str(tmp_path / "state"))
+    (tmp_path / "browsers" / "chromium-1").mkdir(parents=True)  # for doctor
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path / "browsers"))
     import wactl.capability as capability_module
 
     selected: list[str] = []
@@ -157,6 +161,8 @@ def test_setup_turns_vendor_failures_into_a_clean_abort(tmp_path, monkeypatch) -
 
     monkeypatch.setenv("ZCAP_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("ZCAP_STATE_HOME", str(tmp_path / "state"))
+    (tmp_path / "browsers" / "chromium-1").mkdir(parents=True)  # for doctor
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path / "browsers"))
     import wactl.capability as capability_module
 
     monkeypatch.setattr(capability_module, "WaBrowser", FailingBrowser)

@@ -9,7 +9,7 @@ from typing import Any, Literal, NoReturn
 
 from pydantic import BaseModel
 
-from zcap import policy
+from zcap import envelope, policy
 from zcap.agent_context import generate_agent_context
 from zcap.audit import is_secret_key
 from zcap.builtins import (
@@ -179,7 +179,14 @@ class Capability(CapabilityDeclaration):
                         f"{self.capability} {' '.join(canonical.path)} --help"
                     ),
                 )
-            return self.runtime().invoke(normalized)
+            view = command or canonical
+            token = envelope.offers_all.set(
+                view is None or (view.pages and normalized.batch is None)
+            )
+            try:
+                return self.runtime().invoke(normalized)
+            finally:
+                envelope.offers_all.reset(token)
         except ZcapError as error:
             return error_result(self.capability, request.operation, error)
         except Exception as error:

@@ -11,6 +11,18 @@ distribution names (`zcap`, `mailctl`, ...).
 
 ## [Unreleased]
 
+### Changed
+- zcap-python: `<tool> setup` exits 7, like `doctor`, when its final `doctor` check
+  fails, and names the failed checks. Before, it exited 0. The configuration is still
+  saved. This includes setup flows that a tool registers itself.
+
+### Fixed
+- zcap-python: The `hint` of a list no longer names `--all` where it does not return
+  every row: on a command with its own `all` argument and in a batch. It names
+  `--cursor` there.
+- zcap-python: The help of `accounts` in mailctl and calctl says "Google accounts", not
+  "Google Tasks accounts".
+
 ## zcap-python 1.0.0 / zcap-mailctl 0.7.1 / zcap-calctl 0.6.1 / zcap-taskctl 0.6.1 / zcap-clickupctl 0.4.1 / zcap-wactl 0.4.1 — 2026-12-26
 
 From this version the [Python API](docs/PUBLIC-API.md) and the

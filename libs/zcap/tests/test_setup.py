@@ -215,3 +215,41 @@ def test_setup_again_over_an_unreadable_configuration_starts_from_defaults(
     assert yaml.safe_load(path.read_text())["token"] == "new-token"
     assert any("region [eu]" in prompt for prompt in prompts)
     assert all("Enter keeps" not in prompt for prompt in hidden_prompts)
+
+
+@pytest.mark.parametrize("own_flow", [False, True])
+def test_setup_fails_when_its_last_doctor_check_fails(
+    isolated_homes: Path, own_flow: bool
+) -> None:
+    class Config(BaseModel):
+        region: str = "eu"
+
+    ready = iter([False, own_flow])
+    capability = Capability(
+        "democtl",
+        config=Config,
+        doctor_checks=(lambda: DoctorCheck("service", next(ready), "no answer"),),
+    )
+    if own_flow:
+        # Only the last check counts: this flow repairs the problem and checks again.
+        def flow(context) -> None:
+            for _ in range(2):
+                context.invoke_or_abort(
+                    OperationRequest("doctor", command_path=("doctor",))
+                )
+
+        (isolated_homes / "democtl").mkdir(parents=True)
+        path = isolated_homes / "democtl" / "default.yaml"
+        path.write_text("region: eu\n")
+        path.chmod(0o600)
+        capability.register_setup_flow(flow)
+    io, emitted, _, _ = scripted_io(["", ""])
+
+    assert capability.setup(io) == (0 if own_flow else 7)
+
+    assert (isolated_homes / "democtl" / "default.yaml").exists()
+    failed = [line for line in emitted if "setup is not complete" in line]
+    assert len(failed) == (0 if own_flow else 1)
+    if failed:
+        assert "failed checks: service." in failed[0]
+        assert "democtl doctor" in failed[0]

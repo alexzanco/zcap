@@ -569,10 +569,10 @@ What the default flow does:
   be loaded, setup says why and starts from the schema defaults.
 - On first setup, Enter takes the schema default. For a required field without
   one, the answer is empty text: add `Field(min_length=1)` to refuse it.
-- The configuration is saved before `doctor` runs, and a failed check does not
-  change the exit code. Read the printed checks.
+- The configuration is saved before `doctor` runs, so a failed check does not undo it.
 
-A flow you register replaces all of this and decides for itself.
+A flow you register replaces all of this and decides for itself. For both, if the last
+`doctor` of the flow failed, setup names the failed checks and exits with its code (7).
 
 The Google onboarding preset registers its guided flow automatically unless the
 capability already registered one. It drives `accounts authorize-url`, accepts the

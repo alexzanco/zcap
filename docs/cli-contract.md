@@ -75,7 +75,8 @@ The first word of a command cannot be `approval`, `confirm`, `mcp`, `policy` or 
 These words are reserved for the framework.
 
 Two human commands are outside the envelope contract. `<tool> setup` exits 0, 2
-when it stops, or 130 when interrupted. `zcap` exits 0, 1 on failure, or 2 on
+when it stops, 130 when interrupted, or like `doctor` (7) when it saved the
+configuration but the final `doctor` check failed. `zcap` exits 0, 1 on failure, or 2 on
 wrong usage.
 
 ## Retries

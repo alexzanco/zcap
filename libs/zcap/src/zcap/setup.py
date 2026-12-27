@@ -252,6 +252,17 @@ def _write_error(capability: Any, error: ConfigError) -> int:
     return result.exit_code
 
 
+def _failed_checks(doctor: InvocationResult) -> str:
+    payload = doctor.envelope.get("result")
+    checks = payload.get("checks") if isinstance(payload, dict) else None
+    failed = [
+        name
+        for name, check in (checks.items() if isinstance(checks, dict) else ())
+        if not (isinstance(check, dict) and check.get("ok"))
+    ]
+    return f"failed checks: {', '.join(failed)}" if failed else "doctor failed"
+
+
 def run_setup(capability: Any, *, io: SetupIo | None = None) -> int:
     """Run a capability's registered or default human setup flow."""
 
@@ -266,10 +277,19 @@ def run_setup(capability: Any, *, io: SetupIo | None = None) -> int:
         )
     commands = capability.commands()
     next_step = commands[0].examples[0] if commands and commands[0].examples else None
+    last_doctor: InvocationResult | None = None
+
+    def invoke(request: OperationRequest) -> InvocationResult:
+        nonlocal last_doctor
+        result = capability.invoke(request)
+        if request.operation == "doctor":
+            last_doctor = result
+        return result
+
     context = SetupContext(
         capability_name=capability.capability,
         io=selected_io,
-        invoke=capability.invoke,
+        invoke=invoke,
         config_schema=capability._config_schema,
         next_step=next_step,
     )
@@ -283,6 +303,12 @@ def run_setup(capability: Any, *, io: SetupIo | None = None) -> int:
     except KeyboardInterrupt:
         selected_io.emit("setup aborted")
         return 130
+    if last_doctor is not None and last_doctor.exit_code != 0:
+        selected_io.emit(
+            f"setup is not complete: {_failed_checks(last_doctor)}. The configuration "
+            f"is saved. Fix this, then run `{capability.capability} doctor`."
+        )
+        return last_doctor.exit_code
     return 0
 
 

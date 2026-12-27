@@ -256,6 +256,8 @@ _PAGE_HINT = "repeat with --cursor NEXT_CURSOR"
 
 # While `--all` collects every page, a page may be as large as the tool makes it.
 whole_pages: ContextVar[bool] = ContextVar("zcap_whole_pages", default=False)
+# Does the command that runs now take the framework's `--all`?
+offers_all: ContextVar[bool] = ContextVar("zcap_offers_all", default=True)
 # Where ``fit_page`` put the rows of the page it made last.
 page_rows_key: ContextVar[str | None] = ContextVar("zcap_page_rows_key", default=None)
 
@@ -294,11 +296,12 @@ def fit_page(
         cursor = cursor_after(count)
         note = hint
         if hint == _PAGE_HINT:
+            how = "--all returns every row in one call" if offers_all.get() else hint
             note = (
                 f"{count} of at least {len(rows)} rows, together about "
-                f"{size // 1000 + 1} KB; --all returns every row in one call"
+                f"{size // 1000 + 1} KB; {how}"
                 if count < len(rows)
-                else "more rows follow; --all returns every row in one call"
+                else f"more rows follow; {how}"
             )
         return {
             key: list(rows[:count]),
