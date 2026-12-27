@@ -22,6 +22,8 @@ distribution names (`zcap`, `mailctl`, ...).
   `--cursor` there.
 - zcap-python: The help of `accounts` in mailctl and calctl says "Google accounts", not
   "Google Tasks accounts".
+- The README and the package data name the supported systems: Linux and macOS. Before,
+  the packages claimed to run everywhere, but zcap does not work on Windows.
 
 ## zcap-python 1.0.0 / zcap-mailctl 0.7.1 / zcap-calctl 0.6.1 / zcap-taskctl 0.6.1 / zcap-clickupctl 0.4.1 / zcap-wactl 0.4.1 — 2026-12-26
 
