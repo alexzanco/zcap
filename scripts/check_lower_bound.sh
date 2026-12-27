@@ -37,4 +37,9 @@ uv pip install --python "$work/venv/bin/python" \
   --constraints "$work/constraints.txt" --find-links "$work/dist" \
   "$work"/dist/zcap_{calctl,clickupctl,mailctl,taskctl,wactl}-*.whl \
   "zcap-python==$lower" pytest
-"$work/venv/bin/python" -m pytest -q capabilities/*/tests
+# These snapshots hold help texts of the library's Google preset, which a newer
+# version may improve. The normal test run compares them.
+"$work/venv/bin/python" -m pytest -q capabilities/*/tests \
+  --ignore=capabilities/calctl/tests/test_agent_context_snapshot.py \
+  --ignore=capabilities/mailctl/tests/test_agent_context_snapshot.py \
+  --ignore=capabilities/taskctl/tests/test_agent_context_snapshot.py

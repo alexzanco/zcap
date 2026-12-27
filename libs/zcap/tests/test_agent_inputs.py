@@ -489,3 +489,36 @@ def test_mcp_takes_a_whole_float_and_refuses_a_huge_number() -> None:
     assert good["preview"] == {"count": 5}
     huge = json.loads(server.call("items_create", {"ratio": 10**400})[0])
     assert huge["error"]["code"] == "invalid_input"
+
+
+def _long_list(offset: int, count: int) -> dict:
+    rows = [{"id": n, "text": "x" * 200} for n in range(offset, 60)][:count]
+    return fit_page(
+        rows,
+        lambda kept: str(offset + kept) if offset + kept < 60 else None,
+    )
+
+
+def test_the_hint_names_all_only_where_all_returns_every_row() -> None:
+    tool = new_tool()
+
+    @tool.read(paginated=True)
+    def rows_list(limit: int = 50, cursor: str | None = None):
+        """List."""
+        return _long_list(int(cursor or 0), limit)
+
+    @tool.read(paginated=True)
+    def files_list(limit: int = 50, all: bool = False, cursor: str | None = None):
+        """List files, with ``all`` also the hidden ones."""
+        return _long_list(int(cursor or 0), limit)
+
+    assert "--all returns every row" in run(tool, "rows", "list")["result"]["hint"]
+    for flags in ([], ["--all"]):
+        result = run(tool, "files", "list", *flags)["result"]
+        assert result["next_cursor"]
+        assert "--all" not in result["hint"]
+        assert result["hint"].endswith("repeat with --cursor NEXT_CURSOR")
+    # The command before it leaves nothing behind.
+    assert "--all returns every row" in run(tool, "rows", "list")["result"]["hint"]
+    hint = over_mcp(tool, "files_list", {})["result"]["hint"]
+    assert hint.endswith("call again with cursor set to next_cursor")

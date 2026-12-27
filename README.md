@@ -115,6 +115,8 @@ are in [docs/PUBLIC-API.md](docs/PUBLIC-API.md).
 
 ## Requirements
 
+- Linux or macOS. Windows does not work: private files and locks depend on Unix file
+  permissions
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/) (`pipx` works for `zcap install` if uv is missing)
 - Per tool: the `gws` binary (Google Workspace CLI) for `calctl` and `taskctl`;
