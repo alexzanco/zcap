@@ -30,7 +30,7 @@ dependencies = [
     "pydantic",
     "pyyaml",
     "zcap-python>=0.8,<2",
-    "playwright>=1.40",
+    "playwright>=1.66.1",
     "segno>=1.6",
 ]
 
